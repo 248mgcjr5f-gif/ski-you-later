@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="TrackData" format=3]
+
+[ext_resource type="Script" path="res://data/track_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"larkspur_valley"
+display_name = "Larkspur Valley"
+location = "Swiss Alps"
+difficulty = 1
+length = 1150.0
+half_width = 17.0
+slope_deg = 13.0
+slope_variation = 0.2
+bend_amplitudes = PackedFloat32Array(22)
+bend_wavelengths = PackedFloat32Array(460)
+bank_left = 9.0
+bank_right = 9.0
+terrain_seed = 11
+bump_height = 0.08
+trees_per_100m = 55
+sun_pitch_deg = -32.0
+sun_yaw_deg = -50.0
+fog_density = 0.0006
+description = "Wide sunny meadows above a village. Long lazy bends, a groomed piste and nothing in the way."

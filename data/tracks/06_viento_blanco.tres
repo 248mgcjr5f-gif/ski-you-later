@@ -1,0 +1,35 @@
+[gd_resource type="Resource" script_class="TrackData" format=3]
+
+[ext_resource type="Script" path="res://data/track_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"viento_blanco"
+display_name = "Viento Blanco"
+location = "Patagonian Andes"
+difficulty = 4
+length = 1700.0
+half_width = 12.0
+slope_deg = 17.0
+slope_variation = 0.35
+bend_amplitudes = PackedFloat32Array(32, 9)
+bend_wavelengths = PackedFloat32Array(430, 180)
+jumps = PackedFloat32Array(540, 1180)
+jump_height = 1.4
+bank_left = -14.0
+bank_right = -10.0
+terrain_seed = 67
+tree_style = 0
+piste_hazard_spacing = 170.0
+grip = 0.9
+crosswind = 2.2
+rock_color = Color(0.3, 0.27, 0.27, 1)
+sun_color = Color(1, 0.98, 0.94, 1)
+sun_energy = 1.6
+sun_pitch_deg = -50.0
+sun_yaw_deg = 150.0
+sky_top = Color(0.05, 0.2, 0.55, 1)
+sky_horizon = Color(0.8, 0.88, 0.95, 1)
+fog_density = 0.001
+snowfall = 0.5
+description = "A bare ridge with drops on both sides and gusts that push you across the piste."

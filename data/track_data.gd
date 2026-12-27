@@ -1,0 +1,51 @@
+class_name TrackData
+extends Resource
+## Everything that makes one track different from another. One .tres per track.
+
+enum TreeStyle { NONE, CONIFER, BIRCH }
+
+@export var id: StringName = &"track"
+@export var display_name := "Track"
+@export var location := "Somewhere snowy"
+@export_multiline var description := ""
+@export_range(1, 5) var difficulty := 1
+
+@export_group("Course shape")
+@export var length := 1200.0            ## Metres from start line to finish line.
+@export var half_width := 14.0          ## Groomed piste half-width.
+@export_range(5.0, 35.0) var slope_deg := 14.0
+@export_range(0.0, 0.6) var slope_variation := 0.3
+@export var bend_amplitudes := PackedFloat32Array([24.0, 8.0])
+@export var bend_wavelengths := PackedFloat32Array([420.0, 170.0])
+@export var jumps := PackedFloat32Array()   ## Distances (m) where kickers sit.
+@export var jump_height := 1.2
+@export var bank_left := 9.0            ## Positive rises, negative drops away.
+@export var bank_right := 9.0
+@export var terrain_seed := 1
+@export var bump_height := 0.12         ## Small bumps on the piste.
+
+@export_group("Obstacles")
+@export var piste_hazard_spacing := 0.0 ## 0 = none on the piste.
+@export var tree_style := TreeStyle.CONIFER
+@export var trees_per_100m := 60
+@export var rock_color := Color(0.33, 0.33, 0.36)
+
+@export_group("Snow and wind")
+@export_range(0.3, 1.2) var grip := 1.0 ## 1 = packed snow, 0.6 = ice.
+@export var crosswind := 0.0            ## Peak sideways push in m/s².
+
+@export_group("Look")
+@export var snow_tint := Color(0.93, 0.96, 1.0)
+@export var sun_color := Color(1.0, 0.95, 0.86)
+@export var sun_energy := 1.4
+@export var sun_pitch_deg := -35.0
+@export var sun_yaw_deg := 40.0
+@export var sky_top := Color(0.16, 0.36, 0.72)
+@export var sky_horizon := Color(0.72, 0.83, 0.94)
+@export var sky_texture: Texture2D      ## Optional HDRI (.hdr/.exr). Overrides colours.
+@export var ambient_energy := 0.6
+@export var fog_density := 0.0008
+@export var volumetric_density := 0.0   ## 0 = volumetric fog off.
+@export var snowfall := 0.0             ## 0..1
+@export var floodlights := false
+@export var frozen_lake_finish := false

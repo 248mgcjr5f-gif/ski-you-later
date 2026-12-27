@@ -1,0 +1,31 @@
+[gd_resource type="Resource" script_class="TrackData" format=3]
+
+[ext_resource type="Script" path="res://data/track_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"copper_mesa"
+display_name = "Copper Mesa"
+location = "Utah, United States"
+difficulty = 2
+length = 1400.0
+half_width = 15.0
+slope_deg = 14.5
+bend_amplitudes = PackedFloat32Array(34, 6)
+bend_wavelengths = PackedFloat32Array(520, 190)
+jumps = PackedFloat32Array(380, 820)
+jump_height = 1.1
+bank_left = 22.0
+bank_right = 16.0
+terrain_seed = 37
+trees_per_100m = 18
+piste_hazard_spacing = 230.0
+rock_color = Color(0.62, 0.27, 0.15, 1)
+sun_color = Color(1, 0.9, 0.74, 1)
+sun_energy = 1.7
+sun_pitch_deg = -42.0
+sun_yaw_deg = 30.0
+sky_top = Color(0.08, 0.3, 0.72, 1)
+sky_horizon = Color(0.78, 0.82, 0.86, 1)
+fog_density = 0.0003
+description = "Dry powder in a red sandstone canyon. High walls, sweeping turns and two big rollers."

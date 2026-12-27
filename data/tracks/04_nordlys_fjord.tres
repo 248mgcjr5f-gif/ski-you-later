@@ -1,0 +1,36 @@
+[gd_resource type="Resource" script_class="TrackData" format=3]
+
+[ext_resource type="Script" path="res://data/track_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"nordlys_fjord"
+display_name = "Nordlys Fjord"
+location = "Troms, Norway"
+difficulty = 3
+length = 1350.0
+half_width = 13.0
+slope_deg = 15.0
+bend_amplitudes = PackedFloat32Array(28, 8)
+bend_wavelengths = PackedFloat32Array(400, 170)
+jumps = PackedFloat32Array(620)
+jump_height = 1.0
+bank_left = 14.0
+bank_right = 5.0
+terrain_seed = 41
+trees_per_100m = 35
+piste_hazard_spacing = 210.0
+grip = 0.85
+snow_tint = Color(0.8, 0.88, 1, 1)
+sun_color = Color(0.55, 0.7, 1, 1)
+sun_energy = 0.22
+sun_pitch_deg = -38.0
+sun_yaw_deg = 120.0
+sky_top = Color(0.01, 0.03, 0.08, 1)
+sky_horizon = Color(0.05, 0.2, 0.2, 1)
+ambient_energy = 0.8
+fog_density = 0.0012
+volumetric_density = 0.012
+floodlights = true
+frozen_lake_finish = true
+description = "Polar night under floodlights, finishing on a frozen lake that mirrors the lamps."

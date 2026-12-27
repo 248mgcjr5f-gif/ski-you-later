@@ -1,0 +1,36 @@
+[gd_resource type="Resource" script_class="TrackData" format=3]
+
+[ext_resource type="Script" path="res://data/track_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"parete_rossa"
+display_name = "Parete Rossa"
+location = "Dolomites, Italy"
+difficulty = 5
+length = 1900.0
+half_width = 10.5
+slope_deg = 19.0
+slope_variation = 0.4
+bend_amplitudes = PackedFloat32Array(30, 11)
+bend_wavelengths = PackedFloat32Array(360, 165)
+jumps = PackedFloat32Array(460, 1010, 1540)
+jump_height = 1.6
+bank_left = 26.0
+bank_right = 20.0
+terrain_seed = 79
+trees_per_100m = 30
+piste_hazard_spacing = 140.0
+grip = 0.68
+bump_height = 0.18
+rock_color = Color(0.6, 0.45, 0.38, 1)
+snow_tint = Color(0.9, 0.93, 1, 1)
+sun_color = Color(1, 0.52, 0.32, 1)
+sun_energy = 1.5
+sun_pitch_deg = -11.0
+sun_yaw_deg = -75.0
+sky_top = Color(0.2, 0.2, 0.42, 1)
+sky_horizon = Color(1, 0.62, 0.45, 1)
+ambient_energy = 0.55
+fog_density = 0.0014
+description = "Blue ice between glowing limestone walls at sunset. Narrow, steep and unforgiving."

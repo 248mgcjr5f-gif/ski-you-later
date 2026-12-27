@@ -1,0 +1,89 @@
+class_name TrackMood
+extends Node3D
+## Turns the "Look" group of a TrackData into sky, sun, fog and snowfall.
+
+enum Quality { LOW, MEDIUM, HIGH }
+
+@export var quality := Quality.HIGH
+
+var _camera: Camera3D
+
+@onready var world: WorldEnvironment = $WorldEnvironment
+@onready var sun: DirectionalLight3D = $Sun
+@onready var snowfall: GPUParticles3D = $Snowfall
+
+
+func apply(data: TrackData) -> void:
+	world.environment = _environment(data)
+	sun.rotation_degrees = Vector3(data.sun_pitch_deg, data.sun_yaw_deg, 0.0)
+	sun.light_color = data.sun_color
+	sun.light_energy = data.sun_energy
+	sun.shadow_enabled = true
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+	sun.directional_shadow_max_distance = 140.0 if quality == Quality.LOW else 220.0
+	sun.directional_shadow_blend_splits = quality == Quality.HIGH
+	# Above 0 this switches on contact-hardening shadows (Forward+ only).
+	sun.light_angular_distance = 0.5 if quality == Quality.HIGH else 0.0
+	sun.shadow_blur = 1.0
+	snowfall.emitting = data.snowfall > 0.0
+	snowfall.visible = data.snowfall > 0.0
+	snowfall.amount_ratio = clampf(data.snowfall, 0.0, 1.0)
+
+
+func follow(camera: Camera3D) -> void:
+	_camera = camera
+
+
+func _process(_delta: float) -> void:
+	if _camera:
+		snowfall.global_position = _camera.global_position - _camera.global_basis.z * 14.0 + Vector3.UP * 6.0
+
+
+func _environment(data: TrackData) -> Environment:
+	var sky := Sky.new()
+	if data.sky_texture:
+		var pano := PanoramaSkyMaterial.new()
+		pano.panorama = data.sky_texture
+		sky.sky_material = pano
+	else:
+		var m := ProceduralSkyMaterial.new()
+		m.sky_top_color = data.sky_top
+		m.sky_horizon_color = data.sky_horizon
+		m.ground_horizon_color = data.sky_horizon
+		m.ground_bottom_color = data.sky_horizon.darkened(0.3)
+		m.sun_angle_max = 8.0
+		sky.sky_material = m
+
+	var e := Environment.new()
+	e.background_mode = Environment.BG_SKY
+	e.sky = sky
+	e.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	e.ambient_light_energy = data.ambient_energy
+	e.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
+	e.tonemap_mode = Environment.TONE_MAPPER_AGX
+	e.tonemap_exposure = 1.25
+
+	e.fog_enabled = true
+	e.fog_density = data.fog_density
+	e.fog_light_color = data.sky_horizon
+	e.fog_aerial_perspective = 0.5
+	e.fog_sun_scatter = 0.15
+	e.fog_sky_affect = 0.0 if data.fog_density < 0.003 else 0.6
+
+	e.ssao_enabled = quality != Quality.LOW
+	e.ssao_radius = 1.2
+	e.ssao_intensity = 1.6
+	e.ssil_enabled = false  # Costly, and hardly visible on open snow.
+
+	e.glow_enabled = true
+	e.glow_intensity = 0.25
+	e.glow_hdr_threshold = 1.2
+
+	e.volumetric_fog_enabled = data.volumetric_density > 0.0 and quality != Quality.LOW
+	e.volumetric_fog_density = data.volumetric_density
+	e.volumetric_fog_anisotropy = 0.6
+	# Without this, haze in overcast weather turns dark grey instead of white.
+	e.volumetric_fog_ambient_inject = 0.0 if data.floodlights else 0.8
+	e.volumetric_fog_length = 120.0
+	e.volumetric_fog_albedo = data.sky_horizon.lightened(0.4)
+	return e
