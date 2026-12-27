@@ -35,7 +35,9 @@ func show_results(track: TrackData, entries: Array[RaceEntry]) -> void:
 		_cell(e.code if Settings.narrow else "%s  %s" % [e.code, e.country], color)
 		_cell(e.racer_name, color)
 		_cell(RaceEntry.format_time(e.time) if done else "DNF", color)
-		_cell(("+%.3f" % (e.time - best) if i > 0 else "") if done else e.note, color)
+		_cell(("+%.3f" % (e.time - best) if i > 0 else "") if done else ("" if Settings.narrow else e.note), color)
+		if Settings.narrow and e.is_player and not done:
+			title.text += "\n" + e.note  # No room for the reason in the table.
 	show()
 	retry_button.grab_focus()
 

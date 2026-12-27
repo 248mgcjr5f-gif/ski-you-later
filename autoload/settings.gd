@@ -76,7 +76,7 @@ func _fit_browser() -> void:
 		return
 	var css := pixels / maxf(DisplayServer.screen_get_scale(), 1.0)
 	narrow = css.x < css.y
-	var smallest := 0.55 if narrow else minf(0.6, css.y / 700.0)
+	var smallest := minf(0.55, css.y / 1160.0) if narrow else minf(0.6, css.y / 700.0)
 	var ui_scale := maxf(minf(css.x / 1600.0, css.y / 900.0), smallest)
 	var base := Vector2i(css / ui_scale)
 	if window.content_scale_size != base:
