@@ -3,6 +3,7 @@
 [ext_resource type="Script" path="res://skiers/player_skier.gd" id="1"]
 [ext_resource type="Script" path="res://skiers/skier_visual.gd" id="2"]
 [ext_resource type="Script" path="res://audio/skier_audio.gd" id="3"]
+[ext_resource type="Script" path="res://skiers/ski_tracks.gd" id="4"]
 
 [sub_resource type="CapsuleShape3D" id="body"]
 radius = 0.35
@@ -59,6 +60,9 @@ local_coords = false
 visibility_aabb = AABB(-15, -10, -15, 30, 20, 30)
 process_material = SubResource("spray")
 draw_pass_1 = SubResource("quad")
+
+[node name="SkiTracks" type="Node3D" parent="."]
+script = ExtResource("4")
 
 [node name="SkierAudio" type="Node" parent="."]
 script = ExtResource("3")

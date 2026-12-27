@@ -12,6 +12,7 @@ buses/default_bus_layout="res://audio/default_bus_layout.tres"
 
 [autoload]
 
+Settings="*res://autoload/settings.gd"
 Game="*res://autoload/game.gd"
 
 [display]

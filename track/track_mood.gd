@@ -2,28 +2,33 @@ class_name TrackMood
 extends Node3D
 ## Turns the "Look" group of a TrackData into sky, sun, fog and snowfall.
 
-enum Quality { LOW, MEDIUM, HIGH }
-
-@export var quality := Quality.HIGH
-
 var _camera: Camera3D
+var _data: TrackData
 
 @onready var world: WorldEnvironment = $WorldEnvironment
 @onready var sun: DirectionalLight3D = $Sun
 @onready var snowfall: GPUParticles3D = $Snowfall
 
 
+func _ready() -> void:
+	Settings.changed.connect(func() -> void:
+		if _data:
+			apply(_data))
+
+
 func apply(data: TrackData) -> void:
+	_data = data
+	var quality := Settings.quality
 	world.environment = _environment(data)
 	sun.rotation_degrees = Vector3(data.sun_pitch_deg, data.sun_yaw_deg, 0.0)
 	sun.light_color = data.sun_color
 	sun.light_energy = data.sun_energy
 	sun.shadow_enabled = true
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
-	sun.directional_shadow_max_distance = 140.0 if quality == Quality.LOW else 220.0
-	sun.directional_shadow_blend_splits = quality == Quality.HIGH
+	sun.directional_shadow_max_distance = 140.0 if quality == Settings.Quality.LOW else 220.0
+	sun.directional_shadow_blend_splits = quality == Settings.Quality.HIGH
 	# Above 0 this switches on contact-hardening shadows (Forward+ only).
-	sun.light_angular_distance = 0.5 if quality == Quality.HIGH else 0.0
+	sun.light_angular_distance = 0.5 if quality == Settings.Quality.HIGH else 0.0
 	sun.shadow_blur = 1.0
 	snowfall.emitting = data.snowfall > 0.0
 	snowfall.visible = data.snowfall > 0.0
@@ -54,6 +59,7 @@ func _environment(data: TrackData) -> Environment:
 		m.sun_angle_max = 8.0
 		sky.sky_material = m
 
+	var quality := Settings.quality
 	var e := Environment.new()
 	e.background_mode = Environment.BG_SKY
 	e.sky = sky
@@ -70,7 +76,7 @@ func _environment(data: TrackData) -> Environment:
 	e.fog_sun_scatter = 0.15
 	e.fog_sky_affect = 0.0 if data.fog_density < 0.003 else 0.6
 
-	e.ssao_enabled = quality != Quality.LOW
+	e.ssao_enabled = quality != Settings.Quality.LOW
 	e.ssao_radius = 1.2
 	e.ssao_intensity = 1.6
 	e.ssil_enabled = false  # Costly, and hardly visible on open snow.
@@ -79,7 +85,7 @@ func _environment(data: TrackData) -> Environment:
 	e.glow_intensity = 0.25
 	e.glow_hdr_threshold = 1.2
 
-	e.volumetric_fog_enabled = data.volumetric_density > 0.0 and quality != Quality.LOW
+	e.volumetric_fog_enabled = data.volumetric_density > 0.0 and quality != Settings.Quality.LOW
 	e.volumetric_fog_density = data.volumetric_density
 	e.volumetric_fog_anisotropy = 0.6
 	# Without this, haze in overcast weather turns dark grey instead of white.

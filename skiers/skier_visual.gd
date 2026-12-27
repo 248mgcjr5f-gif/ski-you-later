@@ -1,48 +1,80 @@
 class_name SkierVisual
 extends Node3D
-## Placeholder skier made of boxes and capsules. Replace the parts with a
-## rigged character later and keep the same three functions.
+## Procedural stand-in skier with jointed arms and legs. Replace it with a
+## rigged character later and keep build(), pose() and tumble().
 
-var _hips: Node3D
-var _torso: Node3D
-var _arms: Array[Node3D] = []
+const THIGH := 0.44
+const SHIN := 0.44
+const UPPER_ARM := 0.30
+const FOREARM := 0.30
+
+var _parts := {}          # name -> MeshInstance3D
+var _torso_length := 0.52
 
 
 func build(suit: Color) -> void:
-	var cloth := TrackProps._material(suit, 0.6)
-	var dark := TrackProps._material(Color(0.06, 0.06, 0.08), 0.5)
+	var cloth := TrackProps._material(suit, 0.55)
+	var trim := TrackProps._material(Color(0.10, 0.11, 0.15), 0.6)
+	var bib := TrackProps._material(Color(0.95, 0.95, 0.97), 0.7)
+	var dark := TrackProps._material(Color(0.05, 0.05, 0.07), 0.35)
+	var skin := TrackProps._material(Color(0.78, 0.58, 0.47), 0.7)
+	var visor := TrackProps._material(Color(0.95, 0.55, 0.1), 0.08)
+	visor.metallic = 0.8
 	for side: float in [-1.0, 1.0]:
-		var ski := _part(self, BoxMesh.new(), Vector3(side * 0.16, 0.04, -0.1), cloth)
-		(ski.mesh as BoxMesh).size = Vector3(0.09, 0.03, 1.9)
-		var leg := _part(self, _capsule(0.09, 0.8), Vector3(side * 0.15, 0.42, 0), dark)
-		leg.rotation.x = 0.12
-	_hips = Node3D.new()
-	_hips.position.y = 0.8
-	add_child(_hips)
-	_torso = Node3D.new()
-	_hips.add_child(_torso)
-	_part(_torso, _capsule(0.19, 0.75), Vector3(0, 0.3, 0), cloth)
-	var head := SphereMesh.new()
-	head.radius = 0.15
-	head.height = 0.3
-	_part(_torso, head, Vector3(0, 0.82, 0), dark)
-	for side: float in [-1.0, 1.0]:
-		var arm := Node3D.new()
-		arm.position = Vector3(side * 0.24, 0.52, 0)
-		_torso.add_child(arm)
-		_part(arm, _capsule(0.06, 0.6), Vector3(0, -0.24, 0), cloth)
-		var pole := _part(arm, _capsule(0.015, 1.1), Vector3(side * 0.04, -0.62, 0.3), dark)
-		pole.rotation.x = 1.0
-		_arms.append(arm)
+		var n := "l" if side < 0.0 else "r"
+		_box("ski_" + n, Vector3(0.085, 0.025, 1.75), cloth).position = Vector3(side * 0.16, 0.03, -0.12)
+		var tip := _box("tip_" + n, Vector3(0.085, 0.02, 0.22), cloth)
+		tip.position = Vector3(side * 0.16, 0.065, -1.09)
+		tip.rotation.x = 0.38
+		_box("boot_" + n, Vector3(0.12, 0.2, 0.3), dark).position = Vector3(side * 0.16, 0.14, 0.0)
+		_limb("shin_" + n, 0.07, SHIN, trim)
+		_limb("thigh_" + n, 0.095, THIGH, trim)
+		_limb("upper_" + n, 0.06, UPPER_ARM, cloth)
+		_limb("fore_" + n, 0.05, FOREARM, trim)
+		_ball("glove_" + n, 0.065, dark)
+		_limb("pole_" + n, 0.011, 1.05, dark)
+	_limb("torso", 0.17, _torso_length + 0.2, cloth)
+	_limb("bib", 0.176, 0.12, bib)
+	_limb("hips", 0.13, 0.34, trim)
+	_ball("helmet", 0.145, bib)
+	_ball("face", 0.115, skin)
+	_box("goggles", Vector3(0.2, 0.075, 0.06), visor)
+	pose(0.0, 0.0)
 
 
 ## lean: radians, positive leans left. tuck: 0..1. crouch: 0..1 after landings.
 func pose(lean: float, tuck: float, crouch := 0.0) -> void:
-	rotation.z = lean
-	_hips.position.y = 0.8 - 0.22 * tuck - 0.25 * crouch
-	_torso.rotation.x = -lerpf(0.25, 1.15, tuck) - 0.3 * crouch
-	for arm in _arms:
-		arm.rotation.x = lerpf(0.5, 1.7, tuck)
+	rotation = Vector3(0.0, 0.0, lean)
+	var hip := Vector3(0.0, lerpf(0.86, 0.60, tuck) - 0.22 * crouch, lerpf(0.10, 0.30, tuck) + 0.05 * crouch)
+	var bend := lerpf(0.42, 1.32, tuck) + 0.25 * crouch
+	var spine := Vector3(0.0, cos(bend), -sin(bend))
+	var chest := hip + spine * _torso_length
+	_span("torso", hip + spine * 0.05, chest)
+	_span("bib", hip + spine * 0.24, hip + spine * 0.42)
+	_span("hips", hip + Vector3.LEFT * 0.12, hip + Vector3.RIGHT * 0.12)
+	var head := chest + spine * 0.16 + Vector3(0.0, 0.10, -0.06)
+	_parts["helmet"].position = head
+	_parts["face"].position = head + Vector3(0.0, -0.045, -0.05)
+	_parts["goggles"].position = head + Vector3(0.0, -0.005, -0.125)
+	for side: float in [-1.0, 1.0]:
+		var n := "l" if side < 0.0 else "r"
+		# When leaning, the inside leg bends more, as in a real carve.
+		var ankle := Vector3(side * 0.16, 0.22, 0.02)
+		var hip_joint := hip + Vector3(side * 0.11, 0.0, 0.0)
+		var knee := _joint(hip_joint, ankle, THIGH, SHIN, Vector3.FORWARD)
+		_span("thigh_" + n, hip_joint, knee)
+		_span("shin_" + n, knee, ankle)
+		var shoulder := chest + Vector3(side * 0.21, -0.02, 0.0)
+		var wide := Vector3(side * 0.42, 0.92, -0.30 + 0.1 * side * lean)
+		var tight := head + Vector3(side * 0.09, -0.16, -0.27)
+		var hand := wide.lerp(tight, tuck)
+		hand = shoulder + (hand - shoulder).limit_length(UPPER_ARM + FOREARM - 0.02)
+		var elbow := _joint(shoulder, hand, UPPER_ARM, FOREARM, Vector3(side * 0.8, -0.6, 0.3))
+		_span("upper_" + n, shoulder, elbow)
+		_span("fore_" + n, elbow, hand)
+		_parts["glove_" + n].position = hand
+		var along := Vector3(side * 0.12, -0.75, 0.75).lerp(Vector3(side * 0.10, 0.02, 1.0), tuck).normalized()
+		_span("pole_" + n, hand - along * 0.05, hand + along)
 
 
 func tumble(delta: float, speed: float) -> void:
@@ -50,19 +82,52 @@ func tumble(delta: float, speed: float) -> void:
 	rotation.z += delta * clampf(speed * 0.35, 0.0, 4.0)
 
 
-static func _part(parent: Node3D, mesh: Mesh, at: Vector3, material: Material) -> MeshInstance3D:
-	var mi := MeshInstance3D.new()
-	mi.mesh = mesh
-	mi.position = at
-	mi.material_override = material
-	parent.add_child(mi)
-	return mi
+## Middle joint of a two-bone limb that bends towards "hint".
+static func _joint(a: Vector3, b: Vector3, len_a: float, len_b: float, hint: Vector3) -> Vector3:
+	var to := b - a
+	var d := clampf(to.length(), 0.05, len_a + len_b - 0.001)
+	var dir := to.normalized()
+	var x := (len_a * len_a - len_b * len_b + d * d) / (2.0 * d)
+	var h := sqrt(maxf(len_a * len_a - x * x, 0.0))
+	return a + dir * x + hint.slide(dir).normalized() * h
 
 
-static func _capsule(radius: float, height: float) -> CapsuleMesh:
+## Point a capsule (which stands along Y) from a to b.
+func _span(part: String, a: Vector3, b: Vector3) -> void:
+	var y := (b - a).normalized()
+	var x := y.cross(Vector3.BACK if absf(y.z) < 0.9 else Vector3.UP).normalized()
+	(_parts[part] as Node3D).transform = Transform3D(Basis(x, y, x.cross(y)), (a + b) * 0.5)
+
+
+func _limb(part: String, radius: float, length: float, material: Material) -> MeshInstance3D:
 	var c := CapsuleMesh.new()
 	c.radius = radius
-	c.height = height
+	c.height = maxf(length + radius, radius * 2.0)
 	c.radial_segments = 12
 	c.rings = 3
-	return c
+	return _add(part, c, material)
+
+
+func _ball(part: String, radius: float, material: Material) -> MeshInstance3D:
+	var s := SphereMesh.new()
+	s.radius = radius
+	s.height = radius * 2.0
+	s.radial_segments = 16
+	s.rings = 8
+	return _add(part, s, material)
+
+
+func _box(part: String, size: Vector3, material: Material) -> MeshInstance3D:
+	var b := BoxMesh.new()
+	b.size = size
+	return _add(part, b, material)
+
+
+func _add(part: String, mesh: Mesh, material: Material) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.name = part
+	mi.mesh = mesh
+	mi.material_override = material
+	add_child(mi)
+	_parts[part] = mi
+	return mi

@@ -16,6 +16,7 @@ var lane := 0.0
 var speed := 0.0
 var pace := 1.0               ## Gentle catch-up factor set by the race manager.
 var mistakes_left := 0
+var leave_tracks := true     ## Off while results are being fast-forwarded.
 
 var _track: Track
 var _phase := 0.0
@@ -24,9 +25,12 @@ var _lane_velocity := 0.0
 var _wobble := 0.0            ## Seconds left of a mistake.
 var _next_mistake := 0.0
 var _tuck := 0.0
+var _air_height := NAN       ## World height while flying off a jump, else NAN.
+var _air_speed := 0.0
 var _rng := RandomNumberGenerator.new()
 
 @onready var visual: SkierVisual = $Visual
+@onready var tracks: SkiTracks = $SkiTracks
 
 
 func setup(track: Track, info: Dictionary, s: float, start_lane: float, skill_scale: float, seed_value: int) -> void:
@@ -50,7 +54,9 @@ func setup(track: Track, info: Dictionary, s: float, start_lane: float, skill_sc
 func simulate(delta: float, others: Array[CpuSkier], player_s := NAN, player_lane := NAN) -> void:
 	_update_speed(delta)
 	_update_lane(delta, others, player_s, player_lane)
+	var before := progress
 	progress += speed * delta
+	_update_air(before, delta)
 	_apply_transform(delta)
 
 
@@ -126,6 +132,20 @@ func _pass_target(target: float, s: float, other_lane: float, other_speed: float
 	return other_lane + side * SKIER_WIDTH * 1.4
 
 
+## Leave the snow at a jump lip and fly a real arc until the ground returns.
+func _update_air(before: float, delta: float) -> void:
+	if is_nan(_air_height):
+		for lip in _track.jump_marks:
+			if before < lip and progress >= lip:
+				_air_height = _track.point_at(lip, lane).y
+				_air_speed = _track.direction_at(lip - 5.0).y * speed
+		return
+	_air_speed -= SkiPhysics.GRAVITY * delta
+	_air_height += _air_speed * delta
+	if _air_height <= _track.point_at(progress, lane).y:
+		_air_height = NAN
+
+
 func _schedule_mistake() -> void:
 	var left := maxf(_track.finish_progress - progress, 100.0)
 	_next_mistake = progress + _rng.randf_range(0.15, 0.6) * left
@@ -133,6 +153,9 @@ func _schedule_mistake() -> void:
 
 func _apply_transform(delta: float) -> void:
 	position = _track.point_at(progress, lane)
+	var flying := not is_nan(_air_height)
+	if flying:
+		position.y = maxf(position.y, _air_height)
 	var f := _track.direction_at(progress)
 	var drift := atan2(_lane_velocity, maxf(speed, 4.0))
 	rotation = Vector3(asin(clampf(f.y, -1.0, 1.0)), atan2(-f.x, -f.z) - drift, 0.0)
@@ -141,3 +164,5 @@ func _apply_transform(delta: float) -> void:
 		if _wobble > 0.0:
 			lean += sin(_wobble * 18.0) * 0.25
 		visual.pose(clampf(lean, -0.7, 0.7), _tuck)
+		if leave_tracks:
+			tracks.mark(position, basis.x, not flying)

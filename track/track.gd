@@ -20,6 +20,10 @@ var finish_progress := 0.0
 ## Each hazard is {s: progress, lane: metres right of centre, radius: metres}.
 var hazards: Array[Dictionary] = []
 
+var jump_marks := PackedFloat32Array()  ## Progress of each jump lip.
+var props: TrackProps
+var landmarks: Landmarks
+
 var _noise := FastNoiseLite.new()
 var _base := PackedFloat32Array()  # Centreline height per metre of d.
 
@@ -33,10 +37,14 @@ func build(track_data: TrackData) -> void:
 	_build_profile()
 	_build_curve()
 	_build_terrain()
-	var props := TrackProps.new()
+	props = TrackProps.new()
 	props.name = "Props"
 	add_child(props)
 	props.build(self)
+	landmarks = Landmarks.new()
+	landmarks.name = "Landmarks"
+	add_child(landmarks)
+	landmarks.build(self)
 
 
 # --- Questions other systems ask -------------------------------------------
@@ -160,6 +168,9 @@ func _build_curve() -> void:
 		d += 6.0
 	start_progress = curve.get_closest_offset(_on_center(0.0))
 	finish_progress = curve.get_closest_offset(_on_center(data.length))
+	# Progress follows the curve, so it is a little longer than d.
+	for j in data.jumps:
+		jump_marks.append(curve.get_closest_offset(_on_center(j)))
 
 
 func _on_center(d: float) -> Vector3:

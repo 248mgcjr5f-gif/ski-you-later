@@ -34,6 +34,7 @@ var speed := 0.0            ## m/s along the ground, for HUD, camera, audio.
 var side_slip := 0.0        ## m/s sideways, for spray and scraping sound.
 var tuck := 0.0
 var off_piste := false
+var wind := 0.0             ## Current gust in m/s², positive to the right.
 
 var _steer := 0.0
 var _yaw := 0.0
@@ -47,6 +48,7 @@ var _gust := FastNoiseLite.new()
 
 @onready var visual: SkierVisual = $Visual
 @onready var spray: GPUParticles3D = $Spray
+@onready var tracks: SkiTracks = $SkiTracks
 
 
 func _ready() -> void:
@@ -87,6 +89,7 @@ func _physics_process(delta: float) -> void:
 		Mode.RACING, Mode.COASTING:
 			_race_time += delta
 			_ski(delta)
+			tracks.mark(global_position, basis.x, is_on_floor())
 		Mode.CRASHED:
 			_slide_to_rest(delta)
 	spray.amount_ratio = clampf((side_slip * 0.16 + speed * 0.006) if is_on_floor() else 0.0, 0.0, 1.0)
@@ -178,7 +181,8 @@ func _ground_move(delta: float, braking: float, pushing: bool) -> void:
 
 	velocity = forward * along + right * side
 	if track.data.crosswind > 0.0 and mode == Mode.RACING:
-		velocity += track.right_at(s) * wind_at(_race_time) * delta
+		wind = wind_at(_race_time)
+		velocity += track.right_at(s) * wind * delta
 
 
 ## True when a thrown ball would clear the snow just ahead: the lip of a jump
@@ -248,6 +252,12 @@ func _crash(reason: String, before: Vector3, normal: Vector3) -> void:
 	mode = Mode.CRASHED
 	velocity = before.bounce(normal) * 0.35 + Vector3.UP * 2.0
 	crashed.emit(reason)
+
+
+## Gentle sideways push when another skier is alongside. Never a crash.
+func shove(amount: float) -> void:
+	if mode == Mode.RACING and is_on_floor():
+		velocity += basis.x * amount
 
 
 ## Lets the race manager end the run for reasons other than an impact.

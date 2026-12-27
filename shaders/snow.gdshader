@@ -2,6 +2,8 @@ shader_type spatial;
 
 uniform vec3 snow_tint : source_color = vec3(0.93, 0.96, 1.0);
 uniform vec3 rock_color : source_color = vec3(0.33, 0.33, 0.36);
+// 1 on the course terrain. 0 on rock formations, which have no piste mask.
+uniform float use_piste_mask = 1.0;
 uniform float ice : hint_range(0.0, 1.0) = 0.0;
 uniform float sparkle : hint_range(0.0, 2.0) = 0.35;
 uniform float scatter : hint_range(0.0, 1.0) = 0.25;
@@ -21,7 +23,7 @@ void vertex() {
 }
 
 void fragment() {
-	float piste = COLOR.r;
+	float piste = COLOR.r * use_piste_mask;
 	float dist = length(VERTEX);
 	float large = texture(variation, world_pos.xz * 0.012).r;
 	float small = texture(variation, world_pos.xz * 0.11).r;

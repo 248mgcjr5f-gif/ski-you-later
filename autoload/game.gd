@@ -59,7 +59,15 @@ func submit_time(track_id: StringName, time: float) -> bool:
 
 
 func start_race() -> void:
+	# Building a track blocks for a moment, so draw a loading screen first.
+	var screen := LoadingScreen.new(current_track())
+	get_tree().root.add_child(screen)
+	await get_tree().process_frame
+	await get_tree().process_frame
 	get_tree().change_scene_to_file(RACE_SCENE)
+	await get_tree().scene_changed
+	await get_tree().process_frame
+	screen.queue_free()
 
 
 func go_to_menu() -> void:

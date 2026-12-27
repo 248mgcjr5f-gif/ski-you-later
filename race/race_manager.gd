@@ -66,6 +66,7 @@ func _physics_process(delta: float) -> void:
 			clock += delta
 			_step_cpus(delta, true)
 			_step_player(delta)
+			_keep_apart(delta)
 			_emit_standings(delta)
 		State.PLAYER_DONE:
 			clock += delta
@@ -123,6 +124,17 @@ func _step_cpus(delta: float, near_player: bool) -> void:
 				_mark_finished(c.entry, c.progress, c.speed)
 
 
+## Side by side is fine, inside each other is not: both drift apart.
+func _keep_apart(delta: float) -> void:
+	var lane := _track.lane_of(_player.global_position, player_entry.progress)
+	for c in _cpus:
+		var gap := c.lane - lane
+		if absf(c.progress - player_entry.progress) < 1.7 and absf(gap) < 0.95:
+			var side := 1.0 if gap >= 0.0 else -1.0
+			c.lane += side * 2.5 * delta
+			_player.shove(-side * 5.0 * delta)
+
+
 ## Subtract the part of the tick spent beyond the line, so two skiers who
 ## cross in the same tick still get different, correct times.
 func _mark_finished(e: RaceEntry, s: float, speed: float) -> void:
@@ -169,6 +181,8 @@ func _end_player_race() -> void:
 
 ## Run the CPU skiers to the line without waiting for real time to pass.
 func _finish_remaining() -> void:
+	for c in _cpus:
+		c.leave_tracks = false
 	const STEP := 1.0 / 60.0
 	while clock < MAX_RACE_TIME and _cpus.any(
 			func(c: CpuSkier) -> bool: return c.entry.status == RaceEntry.Status.RACING):

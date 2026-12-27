@@ -14,6 +14,7 @@ var _flash_left := 0.0
 @onready var progress_bar: ProgressBar = %ProgressBar
 @onready var countdown_label: Label = %CountdownLabel
 @onready var message_label: Label = %MessageLabel
+@onready var wind_label: Label = %WindLabel
 @onready var out_panel: Control = %OutPanel
 @onready var out_reason: Label = %OutReason
 
@@ -24,6 +25,7 @@ func setup(track: Track, player: PlayerSkier) -> void:
 	out_panel.hide()
 	message_label.text = ""
 	countdown_label.text = ""
+	wind_label.text = ""
 
 
 func _process(delta: float) -> void:
@@ -40,6 +42,12 @@ func _process(delta: float) -> void:
 
 func set_clock(t: float) -> void:
 	time_label.text = RaceEntry.format_time(t)
+
+
+## Arrows point the way the wind is pushing you.
+func set_wind(wind: float) -> void:
+	var arrows := clampi(ceili(absf(wind) / 0.7), 0, 3)
+	wind_label.text = "Wind " + (">" if wind > 0.0 else "<").repeat(arrows) if arrows > 0 else ""
 
 
 func show_countdown(n: int) -> void:

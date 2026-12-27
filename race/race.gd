@@ -52,16 +52,22 @@ func _connect_signals() -> void:
 	results.menu_pressed.connect(Game.go_to_menu)
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	hud.set_clock(manager.clock)
-	(blur.material as ShaderMaterial).set_shader_parameter(&"strength", camera.speed_factor)
+	(blur.material as ShaderMaterial).set_shader_parameter(&"strength", camera.speed_factor * Settings.motion_blur)
+	var racers := PackedFloat32Array()
+	for e in manager.entries:
+		if e.status == RaceEntry.Status.RACING:
+			racers.append(e.progress)
+	track.props.update_crowds(racers, delta)
+	if track.data.crosswind > 0.0:
+		track.landmarks.set_wind(player.wind)
+		hud.set_wind(player.wind)
 
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed(&"restart"):
 		Game.start_race()
-	elif event.is_action_pressed(&"pause"):
-		Game.go_to_menu()
 
 
 func _spawn_cpus(skill_scale: float) -> Array[CpuSkier]:
@@ -97,6 +103,7 @@ func _on_player_out(entry: RaceEntry) -> void:
 	hud.show_out(entry.note)
 	camera.kick(1.5)
 	race_audio.play_crash()
+	track.props.gasp()
 
 
 func _on_player_finished(entry: RaceEntry) -> void:

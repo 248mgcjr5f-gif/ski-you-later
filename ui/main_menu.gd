@@ -8,6 +8,8 @@ extends Control
 @onready var name_edit: LineEdit = %NameEdit
 @onready var start_button: Button = %StartButton
 @onready var quit_button: Button = %QuitButton
+@onready var settings_button: Button = %SettingsButton
+@onready var settings: SettingsPanel = %Settings
 
 
 func _ready() -> void:
@@ -26,6 +28,10 @@ func _ready() -> void:
 	track_list.item_activated.connect(func(_i: int) -> void: _start())
 	start_button.pressed.connect(_start)
 	quit_button.pressed.connect(func() -> void: get_tree().quit())
+	settings.hide()
+	settings_button.pressed.connect(func() -> void:
+		settings.visible = not settings.visible
+		info.visible = not settings.visible)
 	track_list.select(Game.track_index)
 	_on_track_selected(Game.track_index)
 	track_list.grab_focus()

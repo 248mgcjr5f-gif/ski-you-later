@@ -8,6 +8,8 @@ const HAZARD_GROUP := &"hazard"
 const TREE_CHUNK := 150.0
 const CROWD_SHADER := preload("res://shaders/crowd.gdshader")
 
+var crowds: Array[CrowdBlock] = []
+
 var _track: Track
 var _rng := RandomNumberGenerator.new()
 
@@ -86,8 +88,7 @@ func _scatter_piste_rocks() -> void:
 
 
 func _near_jump_landing(s: float) -> bool:
-	for j in _track.data.jumps:
-		var js := _track.start_progress + j
+	for js in _track.jump_marks:
 		if s > js - 45.0 and s < js + 110.0:
 			return true
 	return false
@@ -193,7 +194,12 @@ func _place_crowd(from: float, to: float, count: int) -> void:
 	var node := MultiMeshInstance3D.new()
 	node.multimesh = mm
 	node.visibility_range_end = 350.0
-	add_child(node)
+	var block := CrowdBlock.new()
+	add_child(block)
+	block.setup(node, material, _track.point_at((from + to) * 0.5))
+	block.set_meta(&"from", from)
+	block.set_meta(&"to", to)
+	crowds.append(block)
 	# Fence between crowd and piste.
 	for side: float in [-1.0, 1.0]:
 		var s := from
@@ -202,14 +208,6 @@ func _place_crowd(from: float, to: float, count: int) -> void:
 				_track.point_at(s, side * (_track.data.half_width + 2.0)) + Vector3.UP * 0.4, Color("e8542a"))
 			panel.rotation.y = _yaw_at(s)
 			s += 5.0
-	var cheer := AudioStreamPlayer3D.new()
-	cheer.stream = Synth.crowd()
-	cheer.bus = &"Crowd"
-	cheer.unit_size = 14.0
-	cheer.max_distance = 220.0
-	cheer.position = _track.point_at((from + to) * 0.5) + Vector3.UP * 2.0
-	cheer.autoplay = true
-	add_child(cheer)
 
 
 func _place_floodlights() -> void:
@@ -287,6 +285,24 @@ func _build_backdrop() -> void:
 	m.set_shader_parameter(&"variation", Track._noise_texture(0.008, false))
 	mi.material_override = m
 	add_child(mi)
+
+
+# --- Reactions -------------------------------------------------------------
+
+## racers: progress of everyone still skiing, in metres.
+func update_crowds(racers: PackedFloat32Array, delta: float) -> void:
+	for block in crowds:
+		var from: float = block.get_meta(&"from")
+		var to: float = block.get_meta(&"to")
+		var nearest := INF
+		for s in racers:
+			nearest = minf(nearest, maxf(0.0, maxf(from - s, s - to)))
+		block.update(nearest, delta)
+
+
+func gasp() -> void:
+	for block in crowds:
+		block.gasp()
 
 
 # --- Small helpers ---------------------------------------------------------

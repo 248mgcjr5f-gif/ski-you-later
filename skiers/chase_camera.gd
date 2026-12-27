@@ -80,7 +80,7 @@ func _place(delta: float) -> void:
 	look_at(body.origin + forward * look_ahead + Vector3.UP * (slope * 0.75 + 1.0))
 
 	_kick = move_toward(_kick, 0.0, delta * 2.5)
-	var shake := deg_to_rad(shake_degrees) * speed_factor * speed_factor + _kick * 0.05
+	var shake := (deg_to_rad(shake_degrees) * speed_factor * speed_factor + _kick * 0.05) * Settings.camera_shake
 	rotation.x += _noise.get_noise_2d(_time * 14.0, 0.0) * shake
 	rotation.y += _noise.get_noise_2d(0.0, _time * 14.0) * shake
 	rotation.z = deg_to_rad(bank_degrees) * angle_difference(_yaw, target.rotation.y) * 2.0

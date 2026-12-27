@@ -57,6 +57,54 @@ static func crowd() -> AudioStreamWAV:
 	return _cache["crowd"]
 
 
+## Looping roar for crowds close to the racers: brighter and denser.
+static func cheer() -> AudioStreamWAV:
+	if _cache.has("cheer"):
+		return _cache["cheer"]
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 21
+	var seconds := 3.0
+	var raw := PackedFloat32Array()
+	raw.resize(int(seconds * RATE))
+	for v in 18:
+		var hz := roundf(rng.randf_range(320.0, 1100.0) * seconds) / seconds
+		var swell := float(rng.randi_range(1, 6)) / seconds
+		var phase := rng.randf() * TAU
+		for i in raw.size():
+			var t := float(i) / RATE
+			raw[i] += sin(TAU * hz * t + 5.0 * sin(TAU * swell * t + phase)) * (0.6 + 0.4 * sin(TAU * swell * t)) * 0.035
+	var high := 0.0
+	for i in raw.size():
+		var n := rng.randf_range(-1.0, 1.0)
+		high += (n - high) * 0.5
+		raw[i] += high * 0.28
+	_cache["cheer"] = _to_wav(raw, true)
+	return _cache["cheer"]
+
+
+## A falling "ohh" for crashes.
+static func gasp() -> AudioStreamWAV:
+	if _cache.has("gasp"):
+		return _cache["gasp"]
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	var seconds := 1.6
+	var raw := PackedFloat32Array()
+	raw.resize(int(seconds * RATE))
+	for v in 12:
+		var hz := rng.randf_range(210.0, 480.0)
+		var late := rng.randf() * 0.12
+		var angle := 0.0
+		for i in raw.size():
+			var t := float(i) / RATE - late
+			if t < 0.0:
+				continue
+			angle += TAU * hz * (1.0 - 0.28 * t / seconds) / RATE
+			raw[i] += (sin(angle) + 0.4 * sin(angle * 2.0)) * minf(t * 12.0, 1.0) * exp(-t * 2.4) * 0.07
+	_cache["gasp"] = _to_wav(raw, false)
+	return _cache["gasp"]
+
+
 static func beep(hz: float, seconds: float) -> AudioStreamWAV:
 	var raw := PackedFloat32Array()
 	raw.resize(int(seconds * RATE))
