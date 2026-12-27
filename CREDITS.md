@@ -11,8 +11,9 @@
 
 ## ElevenLabs (elevenlabs.io), AI-generated sound effects
 
-Everything in `audio/sfx`. Made on a free account. Check the ElevenLabs terms,
-or regenerate the sounds on a paid plan, before you publish or sell the game.
+Everything in `audio/sfx`. Made on a free account, which does not allow
+commercial use and asks for "elevenlabs.io" in the title of anything published.
+Regenerate the sounds on a paid plan, or replace them, before selling the game.
 
 ## Made for this project
 
