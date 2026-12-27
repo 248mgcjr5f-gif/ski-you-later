@@ -28,6 +28,8 @@ enum TreeStyle { NONE, CONIFER, BIRCH }
 @export var piste_hazard_spacing := 0.0 ## 0 = none on the piste.
 @export var tree_style := TreeStyle.CONIFER
 @export var trees_per_100m := 60
+@export var layered_rock := false       ## Bedded cliffs instead of broken rock.
+@export var tree_line := 0.0            ## Metres above the finish where distant forest stops. 0 = no forest.
 @export var rock_color := Color(0.33, 0.33, 0.36)
 
 @export_group("Snow and wind")
@@ -42,8 +44,11 @@ enum TreeStyle { NONE, CONIFER, BIRCH }
 @export var sun_yaw_deg := 40.0
 @export var sky_top := Color(0.16, 0.36, 0.72)
 @export var sky_horizon := Color(0.72, 0.83, 0.94)
-@export var sky_texture: Texture2D      ## Optional HDRI (.hdr/.exr). Overrides colours.
-@export_range(0.0, 1.0) var cloud_cover := 0.45 ## Drifting noise clouds. 0 = clear sky.
+@export var sky_texture: Texture2D      ## Sharp photographed sky. Empty = painted sky.
+@export var sky_light: Texture2D        ## Small HDR version that lights the scene.
+@export var sky_sun_deg := 0.0          ## Where the sun is in the photo, 0..360 from its left edge.
+@export var sky_energy := 1.0
+@export_range(0.0, 1.0) var cloud_cover := 0.45 ## Drifting noise clouds. 0 = none.
 @export_range(0.0, 1.0) var spindrift := 0.25  ## Loose snow blowing over the ground.
 @export var ambient_energy := 0.6
 @export var fog_density := 0.0008

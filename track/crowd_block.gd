@@ -18,12 +18,13 @@ var _hush := 0.0
 func setup(spectators: MultiMeshInstance3D, material: ShaderMaterial, center: Vector3) -> void:
 	_material = material
 	add_child(spectators)
-	_murmur = _voice(Synth.crowd(), center, 14.0)
-	_murmur.play()
-	_cheer = _voice(Synth.cheer(), center, 22.0)
+	_murmur = _voice(_looped(preload("res://audio/sfx/crowd_loop.ogg")), center, 14.0)
+	# Each crowd starts somewhere else in the loop, so two never sound the same.
+	_murmur.play(randf() * 3.0)
+	_cheer = _voice(_looped(preload("res://audio/sfx/cheer_loop.ogg")), center, 22.0)
 	_cheer.volume_linear = 0.0
-	_cheer.play()
-	_gasp = _voice(Synth.gasp(), center, 26.0)
+	_cheer.play(randf() * 4.0)
+	_gasp = _voice(preload("res://audio/sfx/gasp.ogg"), center, 26.0)
 
 
 ## Called every frame with the distance to the nearest racer.
@@ -44,6 +45,11 @@ func gasp() -> void:
 	_hush = 2.5
 	_gasp.volume_linear = Settings.crowd_volume
 	_gasp.play()
+
+
+static func _looped(stream: AudioStreamOggVorbis) -> AudioStreamOggVorbis:
+	stream.loop = true
+	return stream
 
 
 func _voice(stream: AudioStream, at: Vector3, unit_size: float) -> AudioStreamPlayer3D:

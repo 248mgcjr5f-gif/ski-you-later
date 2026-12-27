@@ -1,25 +1,33 @@
 class_name SkierAudio
 extends Node
-## Three loops that never stop; only their volume and pitch change.
+## Loops that never stop; only their volume and pitch change. Snow and ice each
+## have their own edge sound, and the track's grip decides the mix.
 
-@export var glide_stream: AudioStream   ## Leave empty to use generated noise.
-@export var scrape_stream: AudioStream
-@export var wind_stream: AudioStream
+const GLIDE: AudioStreamOggVorbis = preload("res://audio/sfx/glide_loop.ogg")
+const CARVE: AudioStreamOggVorbis = preload("res://audio/sfx/carve_loop.ogg")
+const ICE: AudioStreamOggVorbis = preload("res://audio/sfx/ice_loop.ogg")
+const RUSH: AudioStreamOggVorbis = preload("res://audio/sfx/rush_loop.ogg")
+const MOUNTAIN: AudioStreamOggVorbis = preload("res://audio/sfx/mountain_loop.ogg")
 
 var _skier: PlayerSkier
 var _ice := 0.0
+var _breeze_level := 0.0
 var _glide: AudioStreamPlayer
+var _carve: AudioStreamPlayer
 var _scrape: AudioStreamPlayer
-var _wind: AudioStreamPlayer
+var _rush: AudioStreamPlayer
+var _breeze: AudioStreamPlayer
 
 
 func setup(skier: PlayerSkier, data: TrackData) -> void:
 	_skier = skier
-	_ice = clampf((1.0 - data.grip) * 2.0, 0.0, 1.0)
-	# Icy snow hisses brighter than packed powder.
-	_glide = _loop(glide_stream if glide_stream else Synth.noise_loop(3.0, 0.45, 1), &"Skis")
-	_scrape = _loop(scrape_stream if scrape_stream else Synth.noise_loop(2.0, 0.9, 2), &"Skis")
-	_wind = _loop(wind_stream if wind_stream else Synth.noise_loop(5.0, 0.05, 3), &"Wind")
+	_ice = clampf((1.0 - data.grip) * 2.6, 0.0, 0.85)
+	_breeze_level = 0.5 + 0.25 * data.crosswind + 0.3 * data.spindrift
+	_glide = _loop(GLIDE, &"Skis")
+	_carve = _loop(CARVE, &"Skis")
+	_scrape = _loop(ICE, &"Skis")
+	_rush = _loop(RUSH, &"Wind")
+	_breeze = _loop(MOUNTAIN, &"Wind")
 
 
 func _process(delta: float) -> void:
@@ -27,13 +35,18 @@ func _process(delta: float) -> void:
 		return
 	var v := clampf(_skier.speed / 34.0, 0.0, 1.0)
 	var contact := 1.0 if _skier.is_on_floor() else 0.0
-	var soft := 0.6 if _skier.off_piste else 1.0
-	_blend(_glide, contact * v * lerpf(0.5, 0.75, _ice), lerpf(0.7, 1.35, v) * lerpf(1.0, 1.2, _ice) * soft, delta, 14.0)
-	_blend(_scrape, contact * clampf(_skier.side_slip / 7.0, 0.0, 1.0) * lerpf(0.55, 0.9, _ice), lerpf(0.8, 1.2, v), delta, 18.0)
-	_blend(_wind, v * v * 1.6 + 0.05, lerpf(0.8, 1.5, v), delta, 3.0)
+	var soft := 0.75 if _skier.off_piste else 1.0
+	var edge := contact * clampf(_skier.side_slip / 6.0, 0.0, 1.0)
+	_blend(_glide, contact * sqrt(v) * 0.8, lerpf(0.78, 1.3, v) * soft, delta, 14.0)
+	_blend(_carve, edge * (1.0 - _ice), lerpf(0.85, 1.12, v) * soft, delta, 18.0)
+	_blend(_scrape, edge * _ice, lerpf(0.9, 1.15, v), delta, 18.0)
+	# Rushing air takes over from the skis at speed, and in every jump.
+	_blend(_rush, v * v * 1.5 + (1.0 - contact) * 0.25, lerpf(0.8, 1.35, v), delta, 3.0)
+	_blend(_breeze, _breeze_level * (1.0 - 0.7 * v), 1.0, delta, 2.0)
 
 
-func _loop(stream: AudioStream, bus: StringName) -> AudioStreamPlayer:
+func _loop(stream: AudioStreamOggVorbis, bus: StringName) -> AudioStreamPlayer:
+	stream.loop = true
 	var p := AudioStreamPlayer.new()
 	p.stream = stream
 	p.bus = bus

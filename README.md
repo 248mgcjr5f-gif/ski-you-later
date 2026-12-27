@@ -1,11 +1,16 @@
-# Fly to the Ski (graybox project)
+# Fly to the Ski
 
 Open this folder in Godot 4.8-stable and press F5.
 
 Controls: A/D or left stick steer, W or right trigger tuck and push, S or left trigger brake,
 Space or A/Cross jump, R restart, Esc pause and settings.
 
-Everything you see and hear is generated placeholder art and sound. Track settings are in `data/tracks/*.tres`.
+Skies, snow, rock and fir trees come from photographs and scans; sounds are
+AI-generated. Sources and licences are in `CREDITS.md`. Skiers, spectators and
+buildings are still simple shapes. Track settings are in `data/tracks/*.tres`.
+
+To change a sky, set `sky_texture` (sharp, for the camera), `sky_light` (small
+HDR, for lighting) and `sky_sun_deg` (where the sun is in the photo).
 
 ## Automated race
 

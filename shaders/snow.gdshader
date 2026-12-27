@@ -1,15 +1,22 @@
 shader_type spatial;
 
+#include "res://shaders/rock.gdshaderinc"
+
 uniform vec3 snow_tint : source_color = vec3(0.93, 0.96, 1.0);
 uniform vec3 rock_color : source_color = vec3(0.33, 0.33, 0.36);
 // 1 on the course terrain. 0 on rock formations, which have no piste mask.
 uniform float use_piste_mask = 1.0;
+uniform float piste_half_width = 14.0;
+// How flat a surface must be to keep its snow. Higher shows more rock.
+uniform float snow_hold = 0.69;
+uniform float rock_scale = 0.12;
 uniform float ice : hint_range(0.0, 1.0) = 0.0;
-// Loose snow blowing across the ground, and how strongly drifts show.
+// Loose snow blowing across the ground.
 uniform float spindrift : hint_range(0.0, 1.0) = 0.0;
 uniform float sparkle : hint_range(0.0, 2.0) = 0.35;
 uniform float scatter : hint_range(0.0, 1.0) = 0.25;
-uniform sampler2D detail_normal : hint_normal, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D snow_detail : repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D rock_detail_map : repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D variation : repeat_enable, filter_linear_mipmap_anisotropic;
 
 varying vec3 world_pos;
@@ -25,48 +32,67 @@ void vertex() {
 }
 
 void fragment() {
+	vec3 n = normalize(world_normal);
 	float piste = COLOR.r * use_piste_mask;
 	float dist = length(VERTEX);
 	float large = texture(variation, world_pos.xz * 0.012).r;
 	float small = texture(variation, world_pos.xz * 0.11).r;
 
+	// Photographed snow at two sizes. The second is turned to hide the tiling.
+	vec3 fine = texture(snow_detail, world_pos.xz * 0.42).rgb;
+	vec3 broad = texture(snow_detail, mat2(vec2(0.8, 0.6), vec2(-0.6, 0.8)) * world_pos.xz * 0.083).rgb;
+	vec2 lumps = (fine.rg - 0.5) * mix(1.5, 0.7, piste) + (broad.rg - 0.5) * mix(2.4, 0.5, piste);
+	float grit = fine.b * 0.55 + broad.b * 0.45;
+
+	vec3 rock_bump;
+	float rock_tone;
+	rock_detail(rock_detail_map, world_pos, n, rock_scale, rock_bump, rock_tone);
+
 	// Rock shows through where the slope is too steep to hold snow.
-	float rock = (1.0 - smoothstep(0.62, 0.76, world_normal.y + (small - 0.5) * 0.25)) * (1.0 - piste);
+	float hold = n.y + (small - 0.5) * 0.25 + (1.0 - rock_tone) * 0.10;
+	float rock = (1.0 - smoothstep(snow_hold - 0.06, snow_hold + 0.06, hold)) * (1.0 - piste);
 
-	// Groomer corduroy: fine grooves running down the piste, faded by distance.
+	// Groomer corduroy: ridges running down the piste, faded out before
+	// they get finer than a pixel.
 	// UV.x is metres from the centreline.
-	float groove = sin(UV.x * 42.0) * piste * (1.0 - smoothstep(8.0, 30.0, dist));
+	float ribs = piste * (1.0 - smoothstep(0.5, 1.7, fwidth(UV.x * 52.0))) * smoothstep(0.25, 0.55, large + 0.15);
+	float groove = sin(UV.x * 52.0);
 
-	vec3 snow = snow_tint * mix(0.86, 1.0, large);
+	vec3 snow = snow_tint * mix(0.88, 1.0, large) * mix(0.84, 1.10, grit);
 	snow = mix(snow, snow * vec3(0.80, 0.90, 1.0), ice * piste * smoothstep(0.35, 0.7, small));
-	snow *= 1.0 + groove * 0.035;
+	snow *= 1.0 + groove * ribs * 0.05;
 
-	// Wind-packed drifts: the same noise, squeezed into long streaks.
+	// Wind-packed drifts: noise squeezed into long streaks.
 	vec2 along = vec2(world_pos.x * 0.8 + world_pos.z * 0.6, world_pos.z * 0.8 - world_pos.x * 0.6);
 	float streak = texture(variation, along * vec2(0.05, 0.012)).r;
 	float ridge = 1.0 - abs(streak * 2.0 - 1.0);
-	snow *= mix(1.0, mix(0.80, 1.04, ridge), mix(1.0, 0.35, piste));
+	snow *= mix(1.0, mix(0.84, 1.03, ridge), mix(1.0, 0.35, piste));
+
+	// Blue dye sprayed along both edges, as on a real race course.
+	float edge = abs(abs(UV.x) - piste_half_width + 0.5);
+	float dye = (1.0 - smoothstep(0.07, 0.16 + dist * 0.002, edge)) * use_piste_mask * smoothstep(0.1, 0.4, small + 0.1);
+	snow = mix(snow, vec3(0.05, 0.22, 0.75), dye * 0.75);
 
 	// Spindrift: two streaky layers sliding over each other.
 	vec2 gust = along * vec2(0.035, 0.16) - vec2(TIME * 0.32, TIME * 0.03);
 	float blow = texture(variation, gust).r * texture(variation, gust * 1.9 + 0.37).r;
 	blow = smoothstep(0.24, 0.50, blow) * spindrift * (1.0 - smoothstep(40.0, 110.0, dist));
-	snow = mix(snow, vec3(1.0), blow * 0.65);
+	snow = mix(snow, vec3(1.0), blow * 0.6);
 
-	// Rock in noisy horizontal layers, with fine grain on top.
+	// Rock in noisy horizontal beds, with the photographed grain on top.
 	float bed = texture(variation, vec2((world_pos.x + world_pos.z) * 0.006, world_pos.y * 0.055)).r;
-	float grain = texture(variation, vec2(world_pos.x - world_pos.z, world_pos.y) * 0.21).r;
-	vec3 stone = rock_color * mix(0.45, 1.35, smoothstep(0.25, 0.75, bed)) * mix(0.75, 1.2, grain);
-	ALBEDO = mix(snow, stone, rock * (1.0 - blow * 0.5));
+	vec3 stone = rock_color * mix(0.6, 1.3, smoothstep(0.25, 0.75, bed)) * rock_tone * rock_tone;
+	ALBEDO = clamp(mix(snow, stone, rock * (1.0 - blow * 0.5)), 0.0, 1.0);
 
-	NORMAL_MAP = texture(detail_normal, world_pos.xz * 0.16).xyz;
-	NORMAL_MAP_DEPTH = mix(0.9, 0.35, piste);
+	vec3 snow_bump = vec3(lumps.x + cos(UV.x * 52.0) * ribs * 0.22, 0.0, -lumps.y) * (1.0 - blow * 0.7);
+	vec3 bumped = normalize(n + mix(snow_bump * 0.55, rock_bump * 1.3, rock));
+	NORMAL = normalize((VIEW_MATRIX * vec4(bumped, 0.0)).xyz);
 
-	float snow_rough = mix(0.78, 0.92, small);
+	float snow_rough = mix(0.72, 0.92, small);
 	float ice_rough = mix(0.18, 0.5, small);
-	ROUGHNESS = mix(mix(snow_rough, ice_rough, ice * piste), 0.95, rock);
+	ROUGHNESS = mix(mix(snow_rough, ice_rough, ice * piste), 0.92, rock);
 	SPECULAR = 0.35;
-	AO = mix(1.0, mix(0.75, 1.0, small), 1.0 - piste);
+	AO = mix(mix(0.78, 1.0, smoothstep(0.2, 0.6, grit)), clamp(rock_tone, 0.45, 1.0), rock);
 	SSS_STRENGTH = scatter * (1.0 - rock);
 
 	// Sparkle: rare bright cells that switch on with the view angle, near only.

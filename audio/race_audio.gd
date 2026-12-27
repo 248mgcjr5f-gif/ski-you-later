@@ -1,29 +1,35 @@
 class_name RaceAudio
 extends Node
-## One-shot race sounds.
+## One-shot race sounds. The countdown stays a plain tone on purpose: real start
+## clocks beep too.
+
+const GATE := preload("res://audio/sfx/gate.ogg")
+const KNOCK := preload("res://audio/sfx/knock.ogg")
+const LANDING := preload("res://audio/sfx/landing.ogg")
+const CRASH := preload("res://audio/sfx/crash.ogg")
 
 var _beep := Synth.beep(520.0, 0.16)
 var _go := Synth.beep(1040.0, 0.6)
-var _bump := Synth.thud(0.35, 95.0, 0.5)
-var _crash := Synth.thud(1.1, 60.0, 1.0)
 var _fanfare: Array[AudioStreamWAV] = [
 	Synth.beep(659.0, 0.18), Synth.beep(784.0, 0.18), Synth.beep(1047.0, 0.5)]
 
 
 func play_countdown(n: int) -> void:
-	_play(_go if n == 0 else _beep, 0.7)
+	_play(_go if n == 0 else _beep, 0.5)
+	if n == 0:
+		_play(GATE, 1.0)
 
 
 func play_bump() -> void:
-	_play(_bump, 0.8)
+	_play(KNOCK, 0.9, randf_range(0.92, 1.08))
 
 
 func play_landing(impact: float) -> void:
-	_play(_bump, clampf(impact / 12.0, 0.15, 1.0), 0.8)
+	_play(LANDING, clampf(impact / 10.0, 0.2, 1.2), randf_range(0.9, 1.05))
 
 
 func play_crash() -> void:
-	_play(_crash, 1.0)
+	_play(CRASH, 1.2)
 	# Duck the rest of the mix for a moment so the crash is unmistakable.
 	for bus_name: StringName in [&"Skis", &"Wind", &"Crowd"]:
 		var bus := AudioServer.get_bus_index(bus_name)

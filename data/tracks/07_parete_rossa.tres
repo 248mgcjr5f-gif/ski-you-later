@@ -1,6 +1,8 @@
 [gd_resource type="Resource" script_class="TrackData" format=3]
 
 [ext_resource type="Script" path="res://data/track_data.gd" id="1"]
+[ext_resource type="Texture2D" path="res://assets/sky/07_parete.jpg" id="sky"]
+[ext_resource type="Texture2D" path="res://assets/sky/07_parete_light.hdr" id="light"]
 
 [resource]
 script = ExtResource("1")
@@ -26,13 +28,18 @@ bump_height = 0.18
 rock_color = Color(0.6, 0.45, 0.38, 1)
 snow_tint = Color(0.9, 0.93, 1, 1)
 sun_color = Color(1, 0.52, 0.32, 1)
-sun_energy = 1.5
+sun_energy = 2.4
 sun_pitch_deg = -11.0
 sun_yaw_deg = -75.0
 sky_top = Color(0.2, 0.2, 0.42, 1)
-sky_horizon = Color(1, 0.62, 0.45, 1)
-ambient_energy = 0.55
-fog_density = 0.0014
+sky_horizon = Color(0.93, 0.66, 0.55, 1)
+ambient_energy = 0.42
+fog_density = 0.0008
 description = "Blue ice between glowing limestone walls at sunset. Narrow, steep and unforgiving."
-cloud_cover = 0.5
+cloud_cover = 0.0
 spindrift = 0.25
+layered_rock = true
+tree_line = 150.0
+sky_texture = ExtResource("sky")
+sky_light = ExtResource("light")
+sky_sun_deg = 216.0

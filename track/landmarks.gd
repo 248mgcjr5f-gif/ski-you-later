@@ -212,12 +212,7 @@ func _at(fraction: float) -> float:
 
 
 func _rock_material() -> ShaderMaterial:
-	var m := ShaderMaterial.new()
-	m.shader = Track.SNOW_SHADER
-	m.set_shader_parameter(&"snow_tint", _track.data.snow_tint)
-	m.set_shader_parameter(&"rock_color", _track.data.rock_color)
-	m.set_shader_parameter(&"detail_normal", Track._noise_texture(0.035, true))
-	m.set_shader_parameter(&"variation", Track._noise_texture(0.008, false))
+	var m := Track.snow_material(_track.data)
 	m.set_shader_parameter(&"sparkle", 0.0)
 	m.set_shader_parameter(&"use_piste_mask", 0.0)
 	return m

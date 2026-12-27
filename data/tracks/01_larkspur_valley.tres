@@ -1,6 +1,8 @@
 [gd_resource type="Resource" script_class="TrackData" format=3]
 
 [ext_resource type="Script" path="res://data/track_data.gd" id="1"]
+[ext_resource type="Texture2D" path="res://assets/sky/01_larkspur.jpg" id="sky"]
+[ext_resource type="Texture2D" path="res://assets/sky/01_larkspur_light.hdr" id="light"]
 
 [resource]
 script = ExtResource("1")
@@ -19,9 +21,16 @@ bank_right = 9.0
 terrain_seed = 11
 bump_height = 0.08
 trees_per_100m = 55
-sun_pitch_deg = -32.0
+sun_pitch_deg = -42.0
 sun_yaw_deg = -50.0
-fog_density = 0.0006
+fog_density = 0.00035
 description = "Wide sunny meadows above a village. Long lazy bends, a groomed piste and nothing in the way."
-cloud_cover = 0.42
+cloud_cover = 0.0
 spindrift = 0.2
+sky_horizon = Color(0.8, 0.84, 0.9, 1)
+tree_line = 230.0
+sky_texture = ExtResource("sky")
+sky_light = ExtResource("light")
+sky_sun_deg = 214.0
+ambient_energy = 0.34
+sun_energy = 1.85

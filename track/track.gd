@@ -182,14 +182,10 @@ func _on_center(d: float) -> Vector3:
 func _build_terrain() -> void:
 	var columns := _columns()
 	var rows := int((START_PAD + data.length + RUNOUT) / ROW_STEP)
-	var material := ShaderMaterial.new()
-	material.shader = SNOW_SHADER
-	material.set_shader_parameter(&"snow_tint", data.snow_tint)
-	material.set_shader_parameter(&"rock_color", data.rock_color)
+	var material := snow_material(data)
+	material.set_shader_parameter(&"piste_half_width", data.half_width)
 	material.set_shader_parameter(&"ice", clampf((1.0 - data.grip) * 2.0, 0.0, 1.0))
 	material.set_shader_parameter(&"spindrift", data.spindrift)
-	material.set_shader_parameter(&"detail_normal", _noise_texture(0.035, true))
-	material.set_shader_parameter(&"variation", _noise_texture(0.008, false))
 	var row := 0
 	while row < rows:
 		var last := mini(row + CHUNK_ROWS, rows)
@@ -250,6 +246,22 @@ func _build_chunk(first: int, last: int, columns: PackedFloat32Array, material: 
 	shape.shape = mesh.create_trimesh_shape()
 	body.add_child(shape)
 	mi.add_child(body)
+
+
+## Snow over rock, for the ground and for anything made of stone.
+static func snow_material(d: TrackData) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = SNOW_SHADER
+	m.set_shader_parameter(&"snow_tint", d.snow_tint)
+	m.set_shader_parameter(&"rock_color", d.rock_color)
+	m.set_shader_parameter(&"snow_detail", preload("res://assets/tex/snow.png"))
+	m.set_shader_parameter(&"rock_detail_map", rock_texture(d))
+	m.set_shader_parameter(&"variation", _noise_texture(0.008, false))
+	return m
+
+
+static func rock_texture(d: TrackData) -> Texture2D:
+	return preload("res://assets/tex/strata.png") if d.layered_rock else preload("res://assets/tex/rock.png")
 
 
 static func _noise_texture(frequency: float, as_normal: bool) -> NoiseTexture2D:

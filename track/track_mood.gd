@@ -20,8 +20,8 @@ func _ready() -> void:
 func apply(data: TrackData) -> void:
 	_data = data
 	var quality := Settings.quality
-	world.environment = _environment(data)
 	sun.rotation_degrees = Vector3(data.sun_pitch_deg, data.sun_yaw_deg, 0.0)
+	world.environment = _environment(data)
 	sun.light_color = data.sun_color
 	sun.light_energy = data.sun_energy
 	sun.shadow_enabled = true
@@ -50,7 +50,7 @@ func _process(_delta: float) -> void:
 
 ## A dome that travels with the camera, so the clouds never get closer.
 func _build_clouds(data: TrackData) -> void:
-	if _clouds or data.cloud_cover <= 0.0 or data.sky_texture:
+	if _clouds or data.cloud_cover <= 0.0:
 		return
 	var dome := SphereMesh.new()
 	dome.radius = 5200.0
@@ -80,9 +80,7 @@ func _build_clouds(data: TrackData) -> void:
 func _environment(data: TrackData) -> Environment:
 	var sky := Sky.new()
 	if data.sky_texture:
-		var pano := PanoramaSkyMaterial.new()
-		pano.panorama = data.sky_texture
-		sky.sky_material = pano
+		sky.sky_material = _photo_sky(data)
 	else:
 		var m := ProceduralSkyMaterial.new()
 		m.sky_top_color = data.sky_top
@@ -100,14 +98,18 @@ func _environment(data: TrackData) -> Environment:
 	e.ambient_light_energy = data.ambient_energy
 	e.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	e.tonemap_mode = Environment.TONE_MAPPER_AGX
-	e.tonemap_exposure = 1.25
+	e.tonemap_exposure = 1.05
+
+	e.adjustment_enabled = true
+	e.adjustment_contrast = 1.12
+	e.adjustment_saturation = 1.12
 
 	e.fog_enabled = true
 	e.fog_density = data.fog_density
 	e.fog_light_color = data.sky_horizon
-	e.fog_aerial_perspective = 0.5
+	e.fog_aerial_perspective = 0.35
 	e.fog_sun_scatter = 0.15
-	e.fog_sky_affect = 0.0 if data.fog_density < 0.003 else 0.6
+	e.fog_sky_affect = 0.0 if data.fog_density < 0.003 else 0.3
 
 	e.ssao_enabled = quality != Settings.Quality.LOW
 	e.ssao_radius = 1.2
@@ -126,3 +128,17 @@ func _environment(data: TrackData) -> Environment:
 	e.volumetric_fog_length = 120.0
 	e.volumetric_fog_albedo = data.sky_horizon.lightened(0.4)
 	return e
+
+
+func _photo_sky(data: TrackData) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://shaders/photo_sky.gdshader")
+	m.set_shader_parameter(&"panorama", data.sky_texture)
+	m.set_shader_parameter(&"light_panorama", data.sky_light)
+	m.set_shader_parameter(&"energy", data.sky_energy)
+	m.set_shader_parameter(&"haze", data.sky_horizon)
+	m.set_shader_parameter(&"sun_glow", 0.0 if data.floodlights else data.sun_energy)
+	var to_sun := sun.global_basis.z
+	var light_u := atan2(to_sun.x, -to_sun.z) / TAU + 0.5
+	m.set_shader_parameter(&"turn", data.sky_sun_deg / 360.0 - light_u)
+	return m
