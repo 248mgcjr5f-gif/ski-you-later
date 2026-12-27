@@ -16,6 +16,9 @@ const CPU_COUNT := 7
 @onready var blur: ColorRect = $SpeedBlur/Rect
 @onready var hud: Hud = $Hud
 @onready var results: ResultsPanel = $Results
+@onready var pause_menu: PauseMenu = $PauseMenu
+
+var _touch: TouchControls
 
 
 func _ready() -> void:
@@ -34,6 +37,10 @@ func _ready() -> void:
 	var entry := RaceEntry.create(Game.player_name, Game.player_country, Game.player_code, true)
 	hud.setup(track, player)
 	_connect_signals()
+	if Settings.touch:
+		_touch = TouchControls.new()
+		_touch.pause_pressed.connect(pause_menu.toggle)
+		add_child(_touch)
 	manager.begin(track, player, cpus, entry, float(tuning.catch_up))
 
 
@@ -114,4 +121,7 @@ func _on_player_finished(entry: RaceEntry) -> void:
 
 func _on_results_ready(entries: Array[RaceEntry]) -> void:
 	hud.hide()
+	if _touch:
+		_touch.queue_free()
+		_touch = null
 	results.show_results(track.data, entries)

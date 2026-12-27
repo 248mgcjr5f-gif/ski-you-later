@@ -4,6 +4,7 @@ extends Node3D
 
 var _camera: Camera3D
 var _data: TrackData
+var _clouds: MeshInstance3D
 
 @onready var world: WorldEnvironment = $WorldEnvironment
 @onready var sun: DirectionalLight3D = $Sun
@@ -30,6 +31,7 @@ func apply(data: TrackData) -> void:
 	# Above 0 this switches on contact-hardening shadows (Forward+ only).
 	sun.light_angular_distance = 0.5 if quality == Settings.Quality.HIGH else 0.0
 	sun.shadow_blur = 1.0
+	_build_clouds(data)
 	snowfall.emitting = data.snowfall > 0.0
 	snowfall.visible = data.snowfall > 0.0
 	snowfall.amount_ratio = clampf(data.snowfall, 0.0, 1.0)
@@ -41,7 +43,38 @@ func follow(camera: Camera3D) -> void:
 
 func _process(_delta: float) -> void:
 	if _camera:
+		if _clouds:
+			_clouds.global_position = _camera.global_position
 		snowfall.global_position = _camera.global_position - _camera.global_basis.z * 14.0 + Vector3.UP * 6.0
+
+
+## A dome that travels with the camera, so the clouds never get closer.
+func _build_clouds(data: TrackData) -> void:
+	if _clouds or data.cloud_cover <= 0.0 or data.sky_texture:
+		return
+	var dome := SphereMesh.new()
+	dome.radius = 5200.0
+	dome.height = 5200.0
+	dome.is_hemisphere = true
+	dome.radial_segments = 32
+	dome.rings = 12
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://shaders/clouds.gdshader")
+	m.render_priority = -20  # Behind the aurora, snow and spray.
+	m.set_shader_parameter(&"noise", Track._noise_texture(0.012, false))
+	m.set_shader_parameter(&"cover", data.cloud_cover)
+	var speed := 0.003 + data.crosswind * 0.002
+	m.set_shader_parameter(&"drift", Vector2(speed, speed * 0.35))
+	m.set_shader_parameter(&"lit_color", data.sky_horizon.lerp(data.sun_color, 0.6).lightened(0.0 if data.floodlights else 0.35))
+	m.set_shader_parameter(&"shade_color", data.sky_top.lerp(data.sky_horizon, 0.7))
+	m.set_shader_parameter(&"sun_direction", sun.global_basis.z)
+	_clouds = MeshInstance3D.new()
+	_clouds.name = "Clouds"
+	_clouds.mesh = dome
+	_clouds.material_override = m
+	_clouds.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_clouds.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	add_child(_clouds)
 
 
 func _environment(data: TrackData) -> Environment:

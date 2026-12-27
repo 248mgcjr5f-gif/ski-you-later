@@ -34,3 +34,5 @@ sky_horizon = Color(1, 0.62, 0.45, 1)
 ambient_energy = 0.55
 fog_density = 0.0014
 description = "Blue ice between glowing limestone walls at sunset. Narrow, steep and unforgiving."
+cloud_cover = 0.5
+spindrift = 0.25

@@ -15,6 +15,8 @@ func _ready() -> void:
 	_slider("Camera shake", "camera_shake")
 	_slider("Volume", "master_volume")
 	_slider("Crowd volume", "crowd_volume")
+	if Settings.web:
+		return  # The browser decides about fullscreen.
 	var full := CheckButton.new()
 	full.button_pressed = Settings.fullscreen
 	full.toggled.connect(func(on: bool) -> void: Settings.change("fullscreen", on))

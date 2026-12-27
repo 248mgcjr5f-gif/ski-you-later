@@ -16,3 +16,17 @@ Everything you see and hear is generated placeholder art and sound. Track settin
 Graphics start on Medium. Change them under Settings in the menu or pause screen.
 
 Tested by script on Linux in Godot 4.8-stable. Not yet played by hand, and not profiled on a real GPU.
+
+## Browser version
+
+The same project also runs in a browser. There it uses the Compatibility
+renderer, so it has no volumetric fog, no subsurface scattering and simpler
+shadows. The desktop version still uses Forward+.
+
+1. Install the Web export template (Editor > Manage Export Templates).
+2. Project > Export > Web > Export Project, to a folder outside this project.
+3. `python3 web/pack.py <that folder>` stores the game data in a file type that
+   artifact pages can serve. `web/shell.html` expects this step.
+
+Phones get on-screen buttons from `ui/touch_controls.gd`. Window shape, text
+size and 3D resolution are handled by `_fit_browser()` in `autoload/settings.gd`.

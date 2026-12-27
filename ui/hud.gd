@@ -11,6 +11,7 @@ var _flash_left := 0.0
 @onready var position_label: Label = %PositionLabel
 @onready var gap_label: Label = %GapLabel
 @onready var standings_label: RichTextLabel = %StandingsLabel
+@onready var standings_back: ColorRect = $StandingsBack
 @onready var progress_bar: ProgressBar = %ProgressBar
 @onready var countdown_label: Label = %CountdownLabel
 @onready var message_label: Label = %MessageLabel
@@ -26,6 +27,28 @@ func setup(track: Track, player: PlayerSkier) -> void:
 	message_label.text = ""
 	countdown_label.text = ""
 	wind_label.text = ""
+	standings_back.hide()
+	if Settings.web:
+		Settings.layout_changed.connect(_fit)
+		_fit()
+
+
+## Browser layout: thumbs cover the bottom corners, so speed moves to the top.
+func _fit() -> void:
+	progress_bar.offset_left = 40.0 if Settings.narrow else 360.0
+	progress_bar.offset_right = -progress_bar.offset_left
+	# Browser text is larger, so the panel behind the standings grows with it.
+	standings_back.offset_right = 374.0
+	standings_back.offset_bottom = 420.0
+	if Settings.narrow:
+		wind_label.offset_top = -190.0
+		wind_label.offset_bottom = -140.0
+	if Settings.touch:
+		speed_label.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+		speed_label.offset_left = -340.0
+		speed_label.offset_right = -32.0
+		speed_label.offset_top = 72.0
+		speed_label.offset_bottom = 142.0
 
 
 func _process(delta: float) -> void:
@@ -58,6 +81,7 @@ func show_countdown(n: int) -> void:
 	var tween := create_tween().set_parallel()
 	tween.tween_property(countdown_label, ^"scale", Vector2.ONE, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	if n == 0:
+		flash("Hold Tuck for speed" if Settings.touch else "Hold W or Up for speed", 3.0)
 		tween.tween_property(countdown_label, ^"modulate:a", 0.0, 0.5).set_delay(0.5)
 
 
@@ -72,6 +96,7 @@ func show_standings(entries: Array[RaceEntry]) -> void:
 		if e.is_player:
 			position_label.text = "%d / %d" % [i + 1, entries.size()]
 			gap_label.text = _gap_text(entries, i)
+	standings_back.show()
 	standings_label.text = "\n".join(lines)
 
 

@@ -119,6 +119,8 @@ func height_at(x: float, z: float) -> float:
 		var rise := smoothstep(0.0, 55.0, e)
 		h += bank * rise * 2.0
 		h += _noise.get_noise_2d(x, z) * 9.0 * rise
+		# Wind drifts: ridged noise, stretched along the slope.
+		h += (1.0 - absf(_noise.get_noise_2d(x * 1.6 + 500.0, z * 0.5))) * 0.9 * smoothstep(2.0, 14.0, e)
 		h += 0.35 * smoothstep(0.0, 3.0, e)  # Soft lip at the piste edge.
 	return h
 
@@ -185,6 +187,7 @@ func _build_terrain() -> void:
 	material.set_shader_parameter(&"snow_tint", data.snow_tint)
 	material.set_shader_parameter(&"rock_color", data.rock_color)
 	material.set_shader_parameter(&"ice", clampf((1.0 - data.grip) * 2.0, 0.0, 1.0))
+	material.set_shader_parameter(&"spindrift", data.spindrift)
 	material.set_shader_parameter(&"detail_normal", _noise_texture(0.035, true))
 	material.set_shader_parameter(&"variation", _noise_texture(0.008, false))
 	var row := 0

@@ -31,3 +31,5 @@ ambient_energy = 0.7
 fog_density = 0.004
 snowfall = 0.9
 description = "Dusk in deep powder. Birch trunks close in on both sides while heavy snow falls."
+cloud_cover = 0.75
+spindrift = 0.3

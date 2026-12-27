@@ -34,3 +34,5 @@ volumetric_density = 0.012
 floodlights = true
 frozen_lake_finish = true
 description = "Polar night under floodlights, finishing on a frozen lake that mirrors the lamps."
+cloud_cover = 0.12
+spindrift = 0.3

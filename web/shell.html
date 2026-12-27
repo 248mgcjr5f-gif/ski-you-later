@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Fly to the Ski</title>
+<meta name="claude:search" content="A playable 3D downhill skiing game. Pick one of seven tracks, race seven computer skiers through trees, rocks and jumps, and try to finish without crashing. Works with a keyboard, a gamepad or touch buttons. An alpine ski racing arcade game made with Godot.">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:#0f2238;color:#fff;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#canvas{display:block;outline:none}
+#cover{position:fixed;inset:0;overflow:hidden;background:linear-gradient(#1c5fa8,#8cc7ee 58%,#dff1fb);font:500 17px/1.45 "Avenir Next","Segoe UI",system-ui,sans-serif}
+#cover svg{position:absolute;inset:auto 0 0;width:100%;height:56%}
+#words{position:absolute;left:clamp(20px,6vw,80px);right:20px;top:clamp(24px,9vh,90px);max-width:34rem}
+h1{margin:0 0 .3em;font-size:clamp(40px,8vw,76px);line-height:1;font-weight:800;letter-spacing:-.02em}
+p{margin:.35em 0}
+#load{position:absolute;left:clamp(20px,6vw,80px);right:clamp(20px,6vw,80px);bottom:clamp(24px,7vh,60px);color:#10283f}
+#bar{height:12px;border-radius:6px;background:#10283f2e;overflow:hidden;margin-top:8px}
+#fill{height:100%;width:0;background:#ff5a1f}
+.touch{display:none}
+@media(hover:none) and (pointer:coarse){.touch{display:block}.keys{display:none}}
+</style>
+$GODOT_HEAD_INCLUDE
+</head>
+<body>
+<canvas id="canvas" tabindex="0">This browser cannot show the game.</canvas>
+<div id="cover">
+<svg viewBox="0 0 1200 600" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+<path fill="#7fb0d6" d="M0 330 160 170 260 260 430 60 560 220 700 110 860 280 1010 150 1200 310V600H0z"/>
+<path fill="#fff" d="M430 60 500 146 455 170 425 140 380 165 368 133zM700 110 762 176 715 165 690 190 640 155zM160 170 205 211 165 215 118 212zM1010 150 1064 196 1010 205 962 193z"/>
+<path fill="#c4e0f2" d="M0 420Q300 300 620 400T1200 350V600H0z"/>
+<path fill="#fff" d="M0 520Q380 380 760 470T1200 440V600H0z"/>
+<g fill="#1d4a3c"><path d="M930 455l26-86 26 86zM990 452l20-66 20 66zM1070 450l30-100 30 100zM60 508l24-80 24 80zM150 482l18-62 18 62z"/></g>
+<path fill="none" stroke="#a9cde6" stroke-width="5" d="M640 600Q700 520 618 478T700 420"/>
+<g transform="translate(640 500) rotate(12)"><path stroke="#10283f" stroke-width="6" stroke-linecap="round" d="M-46 32 40 32M-40 40 46 40"/><path fill="none" stroke="#10283f" stroke-width="13" stroke-linecap="round" stroke-linejoin="round" d="M-8 30 10 8-14-8"/><path stroke="#ff5a1f" stroke-width="20" stroke-linecap="round" d="M-14-10 14-32"/><circle cx="26" cy="-46" r="11" fill="#fff"/><path stroke="#10283f" stroke-width="5" stroke-linecap="round" d="M12-26 34-10-30-2"/></g>
+</svg>
+<div id="words">
+<h1>Fly to the Ski</h1>
+<p>Seven tracks, seven rivals. One hard crash ends your race.</p>
+<p class="keys">Steer with A and D, tuck with W, brake with S, jump with Space. Arrow keys work too, and Esc pauses.</p>
+<p class="touch">Steer with your left thumb, tuck or brake with your right.</p>
+</div>
+<div id="load"><div id="note" role="status">Loading the game</div><div id="bar"><div id="fill"></div></div></div>
+</div>
+<script src="$GODOT_URL"></script>
+<script>
+{
+const config = $GODOT_CONFIG;
+const cover = document.getElementById('cover'), note = document.getElementById('note'), fill = document.getElementById('fill');
+const fail = why => { note.textContent = 'The game could not start: ' + why; fill.style.width = '0'; };
+const missing = Engine.getMissingFeatures({ threads: false });
+if (missing.length) fail(missing.join(' '));
+else {
+	// Artifact pages do not serve .pck files, so web/pack.py stores the game data
+	// as base64 text in game.json. It is unpacked here and handed to the engine.
+	const total = config.fileSizes['index.wasm'];
+	const engine = new Engine(Object.assign(config, {
+		onProgress(done, all) {
+			const part = Math.min(1, done / (all || total));
+			fill.style.width = part * 100 + '%';
+			note.textContent = part < 1 ? `Loading ${(done / 1048576).toFixed(0)} of ${((all || total) / 1048576).toFixed(0)} MB` : 'Starting the game';
+		}
+	}));
+	const unpack = async () => {
+		const reply = await fetch('game.json');
+		if (!reply.ok) throw new Error('game.json did not load (' + reply.status + ')');
+		const text = atob((await reply.json()).pack);
+		return Uint8Array.from(text, c => c.charCodeAt(0)).buffer;
+	};
+	Promise.all([unpack(), engine.init(config.executable)])
+		.then(([data]) => engine.preloadFile(data, 'index.pck'))
+		.then(() => engine.start({ args: ['--main-pack', 'index.pck'].concat(config.args) }))
+		.then(() => { cover.remove(); document.getElementById('canvas').focus(); },
+			e => { console.error(e); fail(e && e.message || String(e)); });
+}
+}
+</script>
+</body>
+</html>

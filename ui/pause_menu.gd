@@ -23,6 +23,12 @@ func set_paused(on: bool) -> void:
 		resume_button.grab_focus()
 
 
+## Touch screens have no Esc key, so the on-screen pause button calls this.
+func toggle() -> void:
+	if can_pause():
+		set_paused(not visible)
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed(&"pause"):
 		set_paused(not visible)

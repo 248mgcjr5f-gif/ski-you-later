@@ -109,7 +109,9 @@ func _ski(delta: float) -> void:
 
 	var grounded := is_on_floor()
 	if grounded:
-		_ground_move(delta, braking, tuck_input > 0.5)
+		# The start is flat, so the skier poles away without being asked.
+		var idle := racing and braking < 0.1 and speed < 4.0
+		_ground_move(delta, braking, tuck_input > 0.5 or idle)
 	else:
 		_yaw += _steer * air_turn_rate * delta
 		velocity.y -= SkiPhysics.GRAVITY * delta

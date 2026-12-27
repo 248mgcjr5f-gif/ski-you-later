@@ -84,4 +84,4 @@ func _place(delta: float) -> void:
 	rotation.x += _noise.get_noise_2d(_time * 14.0, 0.0) * shake
 	rotation.y += _noise.get_noise_2d(0.0, _time * 14.0) * shake
 	rotation.z = deg_to_rad(bank_degrees) * angle_difference(_yaw, target.rotation.y) * 2.0
-	fov = lerpf(slow_fov, fast_fov, speed_factor)
+	fov = lerpf(slow_fov, fast_fov, speed_factor) + (10.0 if Settings.narrow else 0.0)

@@ -34,3 +34,5 @@ fog_density = 0.006
 volumetric_density = 0.02
 snowfall = 0.3
 description = "Black basalt and white snow in thick fog. The poles are your only guide between the rocks."
+cloud_cover = 0.85
+spindrift = 0.35

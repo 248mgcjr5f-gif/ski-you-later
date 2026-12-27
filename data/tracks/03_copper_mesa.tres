@@ -29,3 +29,5 @@ sky_top = Color(0.08, 0.3, 0.72, 1)
 sky_horizon = Color(0.78, 0.82, 0.86, 1)
 fog_density = 0.0003
 description = "Dry powder in a red sandstone canyon. High walls, sweeping turns and two big rollers."
+cloud_cover = 0.2
+spindrift = 0.15

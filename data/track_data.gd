@@ -43,6 +43,8 @@ enum TreeStyle { NONE, CONIFER, BIRCH }
 @export var sky_top := Color(0.16, 0.36, 0.72)
 @export var sky_horizon := Color(0.72, 0.83, 0.94)
 @export var sky_texture: Texture2D      ## Optional HDRI (.hdr/.exr). Overrides colours.
+@export_range(0.0, 1.0) var cloud_cover := 0.45 ## Drifting noise clouds. 0 = clear sky.
+@export_range(0.0, 1.0) var spindrift := 0.25  ## Loose snow blowing over the ground.
 @export var ambient_energy := 0.6
 @export var fog_density := 0.0008
 @export var volumetric_density := 0.0   ## 0 = volumetric fog off.

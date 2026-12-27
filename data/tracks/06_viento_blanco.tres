@@ -33,3 +33,5 @@ sky_horizon = Color(0.8, 0.88, 0.95, 1)
 fog_density = 0.001
 snowfall = 0.5
 description = "A bare ridge with drops on both sides and gusts that push you across the piste."
+cloud_cover = 0.55
+spindrift = 1.0

@@ -1,6 +1,8 @@
 extends Control
 ## Track and difficulty selection.
 
+@onready var margin: MarginContainer = $Margin
+@onready var columns: BoxContainer = $Margin/Columns
 @onready var track_list: ItemList = %TrackList
 @onready var info: Label = %Info
 @onready var difficulty: OptionButton = %Difficulty
@@ -28,6 +30,11 @@ func _ready() -> void:
 	track_list.item_activated.connect(func(_i: int) -> void: _start())
 	start_button.pressed.connect(_start)
 	quit_button.pressed.connect(func() -> void: get_tree().quit())
+	for state: StringName in [&"normal", &"hover", &"pressed"]:
+		var box := StyleBoxFlat.new()
+		box.bg_color = Color("ff5a1f").lightened(0.15 if state == &"hover" else 0.0)
+		box.set_corner_radius_all(8)
+		start_button.add_theme_stylebox_override(state, box)
 	settings.hide()
 	settings_button.pressed.connect(func() -> void:
 		settings.visible = not settings.visible
@@ -35,6 +42,22 @@ func _ready() -> void:
 	track_list.select(Game.track_index)
 	_on_track_selected(Game.track_index)
 	track_list.grab_focus()
+	if Settings.web:
+		quit_button.hide()
+		track_list.add_theme_constant_override(&"v_separation", 14)
+		for c: Control in [name_edit, country, difficulty, settings_button]:
+			c.custom_minimum_size.y = 54.0
+		Settings.layout_changed.connect(_fit)
+		_fit()
+
+
+func _fit() -> void:
+	columns.vertical = Settings.narrow
+	# Stacked, the list would shrink to nothing, so size it to its rows.
+	track_list.auto_height = Settings.narrow
+	columns.add_theme_constant_override(&"separation", 16 if Settings.narrow else 48)
+	for side: StringName in [&"margin_left", &"margin_right", &"margin_top", &"margin_bottom"]:
+		margin.add_theme_constant_override(side, 28)
 
 
 func _on_track_selected(index: int) -> void:
