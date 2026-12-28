@@ -50,7 +50,7 @@ func update(track: Track, subject: Node3D, rush: float, delta: float) -> void:
 	m.set_shader_parameter(&"samples", 8 if Settings.quality == Settings.Quality.LOW else 14)
 	m.set_shader_parameter(&"focal", Vector2(tall * size.y / maxf(size.x, 1.0), tall))
 	m.set_shader_parameter(&"camera_move", to_view * _move)
-	m.set_shader_parameter(&"camera_turn", to_view * _turn * (TURN_SHARE if camera is ChaseCamera else 1.0))
+	m.set_shader_parameter(&"camera_turn", to_view * _turn * (TURN_SHARE if camera is ChaseCamera else 0.6))
 	m.set_shader_parameter(&"ground_point", to_view * (at - now.origin))
 	m.set_shader_parameter(&"ground_normal", to_view * right.cross(downhill).normalized())
 	m.set_shader_parameter(&"to_right", to_view * right)

@@ -26,6 +26,7 @@ var _colors := {}            ## RaceEntry -> suit colour
 
 
 func _ready() -> void:
+	process_priority = 100  # After the cameras, so the blur uses where they are now.
 	var data := Game.current_track()
 	var tuning := Game.tuning()
 	track.build(data)
