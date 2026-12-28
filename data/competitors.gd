@@ -10,7 +10,7 @@ const ROSTER: Array[Dictionary] = [
 	{"name": "Mia Falkenrath", "country": "Germany", "code": "GER", "skill": 0.83, "color": Color("f0b51c")},
 	{"name": "Cole Ridgemont", "country": "United States", "code": "USA", "skill": 0.80, "color": Color("283a75")},
 	{"name": "Elin Norrgard", "country": "Sweden", "code": "SWE", "skill": 0.78, "color": Color("ffd23f")},
-	{"name": "Avery Laurentide", "country": "Canada", "code": "CAN", "skill": 0.74, "color": Color("e4572e")},
+	{"name": "Avery Laurentide", "country": "Canada", "code": "CAN", "skill": 0.74, "color": Color("7d3fb5")},
 	{"name": "Ziga Planincar", "country": "Slovenia", "code": "SLO", "skill": 0.70, "color": Color("37b6a5")},
 	{"name": "Haruto Shirakaba", "country": "Japan", "code": "JPN", "skill": 0.66, "color": Color("e86a92")},
 ]

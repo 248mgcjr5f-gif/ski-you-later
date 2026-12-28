@@ -27,7 +27,7 @@ func _ready() -> void:
 	track.build(data)
 	mood.apply(data)
 	var cpus := _spawn_cpus(float(tuning.cpu))
-	player.visual.build(Color("ff5a1f"))
+	player.visual.build(Color("ff5a1f"), 1)
 	player.crash_speed = tuning.crash_speed
 	player.place(track, track.start_progress - 2.0, 0.0)
 	camera.follow(player)
@@ -90,7 +90,7 @@ func _spawn_cpus(skill_scale: float) -> Array[CpuSkier]:
 		@warning_ignore("integer_division")
 		var row := i / 4
 		var lane: float = [-3.0, 3.0, -6.0, 6.0][column]
-		cpu.setup(track, picked[i], track.start_progress - 2.0 - row * 3.5, lane, skill_scale, rng.randi())
+		cpu.setup(track, picked[i], track.start_progress - 2.0 - row * 3.5, lane, skill_scale, rng.randi(), i + 2)
 		list.append(cpu)
 	return list
 

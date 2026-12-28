@@ -5,6 +5,10 @@ extends Node3D
 ## body, so eight of them cost almost nothing and simulate() can also be run
 ## in a loop to work out finish times after the player is done.
 
+## Multiplied with the painted skin.
+const SKIN_TONES: Array[Color] = [
+	Color(1.0, 1.0, 1.0), Color(1.08, 1.06, 1.04), Color(0.72, 0.62, 0.55), Color(0.92, 0.86, 0.80), Color(0.48, 0.40, 0.36)]
+
 const LOOK_AHEAD := 55.0
 const SKIER_WIDTH := 1.5
 const LANE_SPEED := 4.5       ## Max sideways speed in m/s.
@@ -33,7 +37,7 @@ var _rng := RandomNumberGenerator.new()
 @onready var tracks: SkiTracks = $SkiTracks
 
 
-func setup(track: Track, info: Dictionary, s: float, start_lane: float, skill_scale: float, seed_value: int) -> void:
+func setup(track: Track, info: Dictionary, s: float, start_lane: float, skill_scale: float, seed_value: int, number := 2) -> void:
 	_track = track
 	_rng.seed = seed_value
 	entry = RaceEntry.create(info.name, info.country, info.code)
@@ -45,7 +49,7 @@ func setup(track: Track, info: Dictionary, s: float, start_lane: float, skill_sc
 	# Weak skiers make up to three small mistakes per race, strong ones up to one.
 	mistakes_left = _rng.randi_range(0, 1 if skill > 0.85 else 3)
 	_schedule_mistake()
-	visual.build(info.color)
+	visual.build(info.color, number, SKIN_TONES[number % SKIN_TONES.size()])
 	_apply_transform(0.0)
 	reset_physics_interpolation()
 

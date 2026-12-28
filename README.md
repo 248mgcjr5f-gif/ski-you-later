@@ -6,8 +6,9 @@ Controls: A/D or left stick steer, W or right trigger tuck and push, S or left t
 Space or A/Cross jump, R restart, Esc pause and settings.
 
 Skies, snow, rock and fir trees come from photographs and scans; sounds are
-AI-generated. Sources and licences are in `CREDITS.md`. Skiers, spectators and
-buildings are still simple shapes. Track settings are in `data/tracks/*.tres`.
+AI-generated. Sources and licences are in `CREDITS.md`. The racers are sculpted
+and painted by the scripts in `tools/racer`. Spectators and buildings are still
+simple shapes. Track settings are in `data/tracks/*.tres`.
 
 To change a sky, set `sky_texture` (sharp, for the camera), `sky_light` (small
 HDR, for lighting) and `sky_sun_deg` (where the sun is in the photo).
@@ -17,6 +18,8 @@ HDR, for lighting) and `sky_sun_deg` (where the sun is in the photo).
     godot --headless --fixed-fps 60 --path . res://tests/bot_race.tscn -- track=0 mode=finish difficulty=1
 
 `mode` can be `finish`, `crash`, `graze`, `jump` or `wander`. Add `trace=15` to print the player's state every 15 ticks.
+
+Close-ups of the racer: `godot --path . res://tests/racer_view.tscn -- out=/tmp/racer`
 
 Graphics start on Medium. Change them under Settings in the menu or pause screen.
 

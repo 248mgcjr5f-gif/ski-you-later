@@ -1,85 +1,136 @@
 class_name SkierVisual
 extends Node3D
-## Procedural stand-in skier with jointed arms and legs. Replace it with a
-## rigged character later and keep build(), pose() and tumble().
+## A racer: one skinned mesh and sixteen bones. pose() works out where every
+## joint has to be for the current lean and tuck, so there are no animation
+## files to keep in step with the physics.
+## The numbers match tools/racer/rig.py, which the mesh was sculpted from.
 
-const THIGH := 0.44
-const SHIN := 0.44
-const UPPER_ARM := 0.30
-const FOREARM := 0.30
+const THIGH := 0.43
+const SHIN := 0.43
+const UPPER_ARM := 0.29
+const FOREARM := 0.26
+const TORSO := 0.50
+const STANCE := 0.135      ## Metres from the middle to each ski.
+const BIND_TUCK := 0.5     ## The stance the mesh was sculpted in.
+const RACER: Mesh = preload("res://assets/skier/racer.res")
+const BONES: Array[StringName] = [
+	&"hips", &"spine", &"chest", &"head",
+	&"thigh_l", &"shin_l", &"foot_l", &"upper_l", &"fore_l", &"hand_l",
+	&"thigh_r", &"shin_r", &"foot_r", &"upper_r", &"fore_r", &"hand_r"]
 
-var _parts := {}          # name -> MeshInstance3D
-var _torso_length := 0.52
+var _skeleton := Skeleton3D.new()
+var _pose: Array[Transform3D] = []
+var _seed := randf() * 100.0
 
 
-func build(suit: Color) -> void:
-	var cloth := TrackProps._material(suit, 0.55)
-	var trim := TrackProps._material(Color(0.10, 0.11, 0.15), 0.6)
-	var bib := TrackProps._material(Color(0.95, 0.95, 0.97), 0.7)
-	var dark := TrackProps._material(Color(0.05, 0.05, 0.07), 0.35)
-	var skin := TrackProps._material(Color(0.78, 0.58, 0.47), 0.7)
-	var visor := TrackProps._material(Color(0.95, 0.55, 0.1), 0.08)
-	visor.metallic = 0.8
-	for side: float in [-1.0, 1.0]:
-		var n := "l" if side < 0.0 else "r"
-		_box("ski_" + n, Vector3(0.085, 0.025, 1.75), cloth).position = Vector3(side * 0.16, 0.03, -0.12)
-		var tip := _box("tip_" + n, Vector3(0.085, 0.02, 0.22), cloth)
-		tip.position = Vector3(side * 0.16, 0.065, -1.09)
-		tip.rotation.x = 0.38
-		_box("boot_" + n, Vector3(0.12, 0.2, 0.3), dark).position = Vector3(side * 0.16, 0.14, 0.0)
-		_limb("shin_" + n, 0.07, SHIN, trim)
-		_limb("thigh_" + n, 0.095, THIGH, trim)
-		_limb("upper_" + n, 0.06, UPPER_ARM, cloth)
-		_limb("fore_" + n, 0.05, FOREARM, trim)
-		_ball("glove_" + n, 0.065, dark)
-		_limb("pole_" + n, 0.011, 1.05, dark)
-	_limb("torso", 0.17, _torso_length + 0.2, cloth)
-	_limb("bib", 0.176, 0.12, bib)
-	_limb("hips", 0.13, 0.34, trim)
-	_ball("helmet", 0.145, bib)
-	_ball("face", 0.115, skin)
-	_box("goggles", Vector3(0.2, 0.075, 0.06), visor)
+func build(suit: Color, number := 1, skin := Color.WHITE) -> void:
+	add_child(_skeleton)
+	_solve(0.0, BIND_TUCK, 0.0, 0.0)
+	for i in BONES.size():
+		_skeleton.add_bone(BONES[i])
+		_skeleton.set_bone_rest(i, _pose[i])
+	var body := MeshInstance3D.new()
+	body.mesh = RACER
+	body.skin = _skeleton.create_skin_from_rest_transforms()
+	body.set_surface_override_material(0, _suit_material(suit, number))
+	body.set_surface_override_material(1, _gear_material(suit, skin))
+	# Bones move the mesh outside its resting box, so give culling some room.
+	body.extra_cull_margin = 0.8
+	_skeleton.add_child(body)
+	body.skeleton = NodePath("..")
 	pose(0.0, 0.0)
 
 
 ## lean: radians, positive leans left. tuck: 0..1. crouch: 0..1 after landings.
 func pose(lean: float, tuck: float, crouch := 0.0) -> void:
-	rotation = Vector3(0.0, 0.0, lean)
-	var hip := Vector3(0.0, lerpf(0.86, 0.60, tuck) - 0.22 * crouch, lerpf(0.10, 0.30, tuck) + 0.05 * crouch)
-	var bend := lerpf(0.42, 1.32, tuck) + 0.25 * crouch
-	var spine := Vector3(0.0, cos(bend), -sin(bend))
-	var chest := hip + spine * _torso_length
-	_span("torso", hip + spine * 0.05, chest)
-	_span("bib", hip + spine * 0.24, hip + spine * 0.42)
-	_span("hips", hip + Vector3.LEFT * 0.12, hip + Vector3.RIGHT * 0.12)
-	var head := chest + spine * 0.16 + Vector3(0.0, 0.10, -0.06)
-	_parts["helmet"].position = head
-	_parts["face"].position = head + Vector3(0.0, -0.045, -0.05)
-	_parts["goggles"].position = head + Vector3(0.0, -0.005, -0.125)
-	for side: float in [-1.0, 1.0]:
-		var n := "l" if side < 0.0 else "r"
-		# When leaning, the inside leg bends more, as in a real carve.
-		var ankle := Vector3(side * 0.16, 0.22, 0.02)
-		var hip_joint := hip + Vector3(side * 0.11, 0.0, 0.0)
-		var knee := _joint(hip_joint, ankle, THIGH, SHIN, Vector3.FORWARD)
-		_span("thigh_" + n, hip_joint, knee)
-		_span("shin_" + n, knee, ankle)
-		var shoulder := chest + Vector3(side * 0.21, -0.02, 0.0)
-		var wide := Vector3(side * 0.42, 0.92, -0.30 + 0.1 * side * lean)
-		var tight := head + Vector3(side * 0.09, -0.16, -0.27)
-		var hand := wide.lerp(tight, tuck)
-		hand = shoulder + (hand - shoulder).limit_length(UPPER_ARM + FOREARM - 0.02)
-		var elbow := _joint(shoulder, hand, UPPER_ARM, FOREARM, Vector3(side * 0.8, -0.6, 0.3))
-		_span("upper_" + n, shoulder, elbow)
-		_span("fore_" + n, elbow, hand)
-		_parts["glove_" + n].position = hand
-		var along := Vector3(side * 0.12, -0.75, 0.75).lerp(Vector3(side * 0.10, 0.02, 1.0), tuck).normalized()
-		_span("pole_" + n, hand - along * 0.05, hand + along)
+	rotation = Vector3.ZERO
+	# Small, irregular knee and hand movement, so nobody looks frozen.
+	var t := Time.get_ticks_msec() * 0.001 + _seed
+	var life := sin(t * 5.3) * 0.5 + sin(t * 8.9 + 1.0) * 0.3
+	_solve(lean, tuck, crouch, life)
+	for i in BONES.size():
+		_skeleton.set_bone_pose(i, _pose[i])
 
 
 func tumble(delta: float, speed: float) -> void:
 	rotation.x -= delta * clampf(speed * 0.8, 0.0, 10.0)
 	rotation.z += delta * clampf(speed * 0.35, 0.0, 4.0)
+
+
+func _solve(lean: float, tuck: float, crouch: float, life: float) -> void:
+	_pose.resize(BONES.size())
+	var fwd := Vector3.FORWARD
+	var roll := Basis(Vector3.BACK, lean)
+	# Skis stay on the snow and roll onto their edges; the hips drop inside.
+	var hip := roll * Vector3(0.0,
+		lerpf(0.88, 0.57, tuck) - 0.20 * crouch + 0.010 * life,
+		lerpf(0.10, 0.27, tuck) + 0.05 * crouch)
+	var ankles: Array[Vector3] = []
+	var sockets: Array[Vector3] = []
+	# Pelvis and chest stay more upright than the legs.
+	var pelvis_roll := Basis(Vector3.BACK, lean * 0.55)
+	for side: float in [-1.0, 1.0]:
+		ankles.append(Vector3(side * STANCE, 0.0, 0.0) + roll * Vector3(0.0, 0.165, 0.03))
+		sockets.append(pelvis_roll * Vector3(side * 0.095, -0.01, 0.0))
+	# A leg can't stretch: sink until the longer one reaches.
+	for k in 4:
+		for i in 2:
+			var leg := hip + sockets[i] - ankles[i]
+			var over := leg.length() - (THIGH + SHIN) * 0.985
+			if over > 0.0:
+				hip -= leg.normalized() * over
+	var bend := lerpf(0.50, 1.34, tuck) + 0.22 * crouch
+	var low := pelvis_roll * _lean_dir(bend - 0.28)
+	var mid := Basis(Vector3.BACK, lean * 0.42) * _lean_dir(bend)
+	var top := Basis(Vector3.BACK, lean * 0.30) * _lean_dir(bend + 0.18)
+	var belly := hip + low * 0.15
+	var ribs := belly + mid * 0.17
+	var chest := ribs + top * (TORSO - 0.32)
+	var look := Basis(Vector3.UP, lean * 0.45) * Basis(Vector3.BACK, lean * 0.12)
+	var head := chest + top * 0.09 + Vector3(0.0, 0.105, -0.045)
+	_pose[0] = Transform3D(_frame(low, pelvis_roll * _belly_side(bend - 0.28)), hip)
+	_pose[1] = Transform3D(_frame(mid, Basis(Vector3.BACK, lean * 0.42) * _belly_side(bend)), belly)
+	var chest_frame := _frame(top, Basis(Vector3.BACK, lean * 0.30) * _belly_side(bend + 0.18))
+	_pose[2] = Transform3D(chest_frame, ribs)
+	_pose[3] = Transform3D(_frame(look * _lean_dir(lerpf(0.05, 0.18, tuck)), look * fwd), head)
+	for i in 2:
+		var side := -1.0 if i == 0 else 1.0
+		var at := 4 + i * 6
+		var socket := hip + sockets[i]
+		var knee := _joint(socket, ankles[i], THIGH, SHIN, roll * Vector3(side * 0.10, 0.0, -1.0))
+		var kneecap := (knee - (socket + ankles[i]) * 0.5).normalized()
+		_pose[at] = Transform3D(_frame(knee - socket, kneecap), socket)
+		_pose[at + 1] = Transform3D(_frame(ankles[i] - knee, kneecap), knee)
+		_pose[at + 2] = Transform3D(roll, ankles[i])
+		var shoulder := chest + Basis(Vector3.BACK, lean * 0.30) * Vector3(side * 0.185, -0.015, 0.0)
+		# In a turn the inside hand drops and the outside hand reaches forward.
+		var wide := Vector3(side * 0.40 + hip.x * 0.6, 0.93 - side * lean * -0.16, -0.33 + 0.10 * side * lean)
+		wide.y += 0.012 * life * side
+		var tight := head + Vector3(side * 0.085, -0.20, -0.27)
+		var hand := wide.lerp(tight, tuck)
+		hand = shoulder + (hand - shoulder).limit_length(UPPER_ARM + FOREARM - 0.015)
+		var elbow := _joint(shoulder, hand, UPPER_ARM, FOREARM, Vector3(side * 0.8, -0.6, 0.3).normalized())
+		var inside := ((shoulder + hand) * 0.5 - elbow).normalized()
+		_pose[at + 3] = Transform3D(_frame(elbow - shoulder, inside), shoulder)
+		_pose[at + 4] = Transform3D(_frame(hand - elbow, inside), elbow)
+		var pole := Vector3(side * 0.12, -0.75, 0.75).lerp(Vector3(side * 0.12, -0.10, 1.0), tuck)
+		_pose[at + 5] = Transform3D(_frame(pole, (hand - elbow).normalized()), hand)
+
+
+## Unit vector tipped forwards from straight up.
+static func _lean_dir(angle: float) -> Vector3:
+	return Vector3(0.0, cos(angle), -sin(angle))
+
+
+static func _belly_side(angle: float) -> Vector3:
+	return Vector3(0.0, -sin(angle), -cos(angle))
+
+
+## Y runs along the bone and Z points away from "front".
+static func _frame(along: Vector3, front: Vector3) -> Basis:
+	var y := along.normalized()
+	var z := -front.slide(y).normalized()
+	return Basis(y.cross(z), y, z)
 
 
 ## Middle joint of a two-bone limb that bends towards "hint".
@@ -92,42 +143,25 @@ static func _joint(a: Vector3, b: Vector3, len_a: float, len_b: float, hint: Vec
 	return a + dir * x + hint.slide(dir).normalized() * h
 
 
-## Point a capsule (which stands along Y) from a to b.
-func _span(part: String, a: Vector3, b: Vector3) -> void:
-	var y := (b - a).normalized()
-	var x := y.cross(Vector3.BACK if absf(y.z) < 0.9 else Vector3.UP).normalized()
-	(_parts[part] as Node3D).transform = Transform3D(Basis(x, y, x.cross(y)), (a + b) * 0.5)
+static func _suit_material(team: Color, number: int) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://shaders/racer_suit.gdshader")
+	m.set_shader_parameter(&"team_color", team)
+	# The dark panels carry a hint of the team colour.
+	m.set_shader_parameter(&"dark_color", Color(0.13, 0.15, 0.20).lerp(team, 0.10).darkened(0.25))
+	m.set_shader_parameter(&"number", number)
+	m.set_shader_parameter(&"zone_map", preload("res://assets/skier/suit_zones.png"))
+	m.set_shader_parameter(&"detail_map", preload("res://assets/skier/suit_normal.png"))
+	m.set_shader_parameter(&"bib_prints", preload("res://assets/skier/bibs.png"))
+	m.set_shader_parameter(&"knit", preload("res://assets/skier/knit.png"))
+	return m
 
 
-func _limb(part: String, radius: float, length: float, material: Material) -> MeshInstance3D:
-	var c := CapsuleMesh.new()
-	c.radius = radius
-	c.height = maxf(length + radius, radius * 2.0)
-	c.radial_segments = 12
-	c.rings = 3
-	return _add(part, c, material)
-
-
-func _ball(part: String, radius: float, material: Material) -> MeshInstance3D:
-	var s := SphereMesh.new()
-	s.radius = radius
-	s.height = radius * 2.0
-	s.radial_segments = 16
-	s.rings = 8
-	return _add(part, s, material)
-
-
-func _box(part: String, size: Vector3, material: Material) -> MeshInstance3D:
-	var b := BoxMesh.new()
-	b.size = size
-	return _add(part, b, material)
-
-
-func _add(part: String, mesh: Mesh, material: Material) -> MeshInstance3D:
-	var mi := MeshInstance3D.new()
-	mi.name = part
-	mi.mesh = mesh
-	mi.material_override = material
-	add_child(mi)
-	_parts[part] = mi
-	return mi
+static func _gear_material(team: Color, skin: Color) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://shaders/racer_gear.gdshader")
+	m.set_shader_parameter(&"team_color", team)
+	m.set_shader_parameter(&"skin_tone", skin)
+	m.set_shader_parameter(&"color_map", preload("res://assets/skier/gear_color.png"))
+	m.set_shader_parameter(&"detail_map", preload("res://assets/skier/gear_normal.png"))
+	return m

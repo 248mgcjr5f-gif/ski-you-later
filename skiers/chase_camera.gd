@@ -7,12 +7,14 @@ extends Camera3D
 @export var max_speed := 36.0
 @export_group("Slow")
 @export var slow_fov := 62.0
-@export var slow_distance := 4.6
-@export var slow_height := 2.3
+@export var slow_distance := 3.6
+@export var slow_height := 1.95
 @export_group("Fast")
-@export var fast_fov := 88.0
-@export var fast_distance := 5.2
-@export var fast_height := 1.55
+@export var fast_fov := 84.0
+@export var fast_distance := 3.7
+@export var fast_height := 1.5
+@export_group("Start")
+@export var opening_time := 2.7       ## Seconds of the close-up during the countdown.
 @export_group("Feel")
 @export var turn_follow := 5.0       ## Higher = camera swings round faster.
 @export var look_ahead := 11.0
@@ -24,6 +26,7 @@ var speed_factor := 0.0              ## 0..1, also drives the blur.
 
 var _yaw := 0.0
 var _kick := 0.0
+var _opening := 0.0                  ## Seconds of the opening shot left.
 var _time := 0.0
 var _noise := FastNoiseLite.new()
 
@@ -40,6 +43,7 @@ func _ready() -> void:
 func follow(skier: PlayerSkier) -> void:
 	target = skier
 	_yaw = skier.rotation.y
+	_opening = opening_time
 	_place(1.0)
 
 
@@ -85,3 +89,20 @@ func _place(delta: float) -> void:
 	rotation.y += _noise.get_noise_2d(0.0, _time * 14.0) * shake
 	rotation.z = deg_to_rad(bank_degrees) * angle_difference(_yaw, target.rotation.y) * 2.0
 	fov = lerpf(slow_fov, fast_fov, speed_factor) + (10.0 if Settings.narrow else 0.0)
+	if _opening > 0.0:
+		_opening -= delta
+		_open_shot(body.origin, forward, smoothstep(0.0, 1.0, _opening / opening_time))
+
+
+## Starts close in front of the racer and swings round to the chase position.
+## amount: 1 = close-up, 0 = normal camera.
+func _open_shot(feet: Vector3, forward: Vector3, amount: float) -> void:
+	var chase := global_transform
+	var arm := chase.origin - feet
+	var angle := deg_to_rad(148.0) * amount
+	var reach := lerpf(Vector2(arm.x, arm.z).length(), 2.3, sqrt(amount))
+	var side := (-forward).rotated(Vector3.UP, angle)
+	global_position = feet + side * reach + Vector3.UP * lerpf(arm.y, 1.25, amount)
+	look_at(feet + Vector3.UP * 0.95)
+	global_basis = chase.basis.slerp(global_basis.orthonormalized(), smoothstep(0.0, 0.35, amount))
+	fov = lerpf(fov, 42.0 + (14.0 if Settings.narrow else 0.0), amount)

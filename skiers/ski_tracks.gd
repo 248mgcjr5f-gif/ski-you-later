@@ -5,7 +5,7 @@ extends Node3D
 
 const POINTS_PER_PIECE := 14
 const LIFT := 0.025        ## Metres above the snow, to avoid flicker.
-const SKI_GAP := 0.16
+const SKI_GAP := 0.135
 const SKI_WIDTH := 0.05
 
 @export var step := 0.8        ## Metres between points.

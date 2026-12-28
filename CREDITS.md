@@ -17,5 +17,5 @@ Regenerate the sounds on a paid plan, or replace them, before selling the game.
 
 ## Made for this project
 
-Skiers, spectators, birches, buildings, terrain, mountains, clouds, aurora,
+The racers and all their textures (see `tools/racer`), spectators, birches, buildings, terrain, mountains, clouds, aurora,
 start beeps and finish chime. Board sponsors and racers are invented.
