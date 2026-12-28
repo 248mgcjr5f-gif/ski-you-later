@@ -14,13 +14,14 @@ const PLAYER_BIB := 8
 @onready var camera: ChaseCamera = $ChaseCamera
 @onready var manager: RaceManager = $RaceManager
 @onready var race_audio: RaceAudio = $RaceAudio
-@onready var blur: ColorRect = $SpeedBlur/Rect
+@onready var blur: MotionBlur = $SpeedBlur/Rect
 @onready var hud: Hud = $Hud
 @onready var results: ResultsPanel = $Results
 @onready var pause_menu: PauseMenu = $PauseMenu
 
 var _touch: TouchControls
 var _tv := TvCamera.new()
+var _flecks := SpeedFlecks.new()
 var _colors := {}            ## RaceEntry -> suit colour
 
 
@@ -31,6 +32,7 @@ func _ready() -> void:
 	mood.apply(data)
 	var runs := _simulate_rivals(float(tuning.cpu))
 	add_child(_tv)
+	add_child(_flecks)
 	player.visual.build(Color("ff5a1f"), PLAYER_BIB)
 	player.crash_speed = tuning.crash_speed
 	player.place(track, track.start_progress - 1.0, 0.0)
@@ -53,7 +55,10 @@ func _connect_signals() -> void:
 	manager.countdown_tick.connect(race_audio.play_countdown)
 	manager.countdown_tick.connect(func(n: int) -> void:
 		if n == 3:
-			camera.play_opening())
+			camera.play_opening()
+		elif n == 1:
+			player.load_start(1.0))
+	player.launched.connect(race_audio.play_launch)
 	manager.on_air.connect(_on_air)
 	manager.race_started.connect(func() -> void: hud.start_run(manager.leader()))
 	manager.split_passed.connect(_on_split_passed)
@@ -72,7 +77,9 @@ func _connect_signals() -> void:
 func _process(delta: float) -> void:
 	hud.set_clock(manager.clock + (manager.player_entry.penalty if manager.state == RaceManager.State.RUN else 0.0))
 	hud.next_gate = manager.next_gate if manager.state == RaceManager.State.RUN else -1
-	(blur.material as ShaderMaterial).set_shader_parameter(&"strength", (0.0 if _tv.current else camera.speed_factor) * Settings.motion_blur)
+	var subject: Node3D = manager.shown if manager.shown else player
+	blur.update(track, subject, 0.0 if _tv.current else camera.speed_factor, delta)
+	_flecks.follow(player, camera.speed_factor)
 	var racers := PackedFloat32Array()
 	if manager.shown:
 		racers.append(manager.shown.progress)

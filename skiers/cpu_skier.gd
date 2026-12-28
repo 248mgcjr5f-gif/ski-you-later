@@ -45,7 +45,8 @@ func _show(delta: float) -> void:
 	var way := (ahead - position).normalized()
 	rotation = Vector3(asin(clampf(way.y, -1.0, 1.0)), atan2(-way.x, -way.z), 0.0)
 	var side_load := run.read(run.load, clock)
-	visual.pose(SkierVisual.lean_for(side_load), run.read(run.tuck, clock))
+	var move := SkierVisual.start_move(clock)
+	visual.pose(SkierVisual.lean_for(side_load) + move.x, run.read(run.tuck, clock), move.y, move.z)
 	spray.throw(side_load, 0.0, speed, true)
 	if delta > 0.0 and progress > before:
 		tracks.mark(position, basis.x, true)

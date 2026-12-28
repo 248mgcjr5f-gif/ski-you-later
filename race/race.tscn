@@ -11,6 +11,7 @@
 [ext_resource type="PackedScene" path="res://ui/hud.tscn" id="9"]
 [ext_resource type="PackedScene" path="res://ui/results.tscn" id="10"]
 [ext_resource type="PackedScene" path="res://ui/pause_menu.tscn" id="11"]
+[ext_resource type="Script" path="res://race/motion_blur.gd" id="12"]
 
 [sub_resource type="Gradient" id="fade"]
 colors = PackedColorArray(1, 1, 1, 1, 1, 1, 1, 0)
@@ -89,6 +90,7 @@ layer = 0
 
 [node name="Rect" type="ColorRect" parent="SpeedBlur"]
 material = SubResource("blur")
+script = ExtResource("12")
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0

@@ -74,6 +74,15 @@ void fragment() {
 	float ridge = 1.0 - abs(streak * 2.0 - 1.0);
 	snow *= mix(1.0, mix(0.84, 1.03, ridge), mix(1.0, 0.35, piste));
 
+	// A raced course is not clean. Scraped, icier patches lie across it and the
+	// tracks of earlier skiers run along it. Both also show how fast you go.
+	float raced = piste * blue_lines * smoothstep(-2.0, 1.5, UV2.x) * smoothstep(2.0, -1.5, UV2.y)
+		* smoothstep(start_line, start_line + 25.0, UV.y);
+	float scraped = texture(variation, vec2(UV2.x * 0.035, UV.y * 0.085)).r;
+	float ruts = texture(variation, vec2(UV2.x * 0.42, UV.y * 0.004)).r;
+	snow *= mix(vec3(1.0), vec3(0.60, 0.74, 0.88), raced * smoothstep(0.45, 0.62, scraped) * 0.8);
+	snow *= mix(vec3(1.0), vec3(0.62, 0.75, 0.88), raced * smoothstep(0.48, 0.62, ruts) * 0.8);
+
 	// Blue dye along the course and across it, sprayed by hand: uneven, a bit
 	// ragged, and soaked in rather than painted on.
 	float spray = (small - 0.5) * 0.30 + (grit - 0.5) * 0.18;

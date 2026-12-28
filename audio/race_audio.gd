@@ -27,6 +27,12 @@ func play_split(ahead: bool) -> void:
 	_play(_fanfare[1] if ahead else _beep, 0.35)
 
 
+## Boots, poles and skis driving out of the start hut.
+func play_launch() -> void:
+	_play(KNOCK, 0.7, 0.8)
+	_play(LANDING, 0.6, 1.25)
+
+
 func play_bump() -> void:
 	_play(KNOCK, 0.9, randf_range(0.92, 1.08))
 

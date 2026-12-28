@@ -7,6 +7,7 @@ signal crashed(reason: String)
 signal stumbled(reason: String)
 signal landed(impact: float)
 signal jumped
+signal launched
 
 enum Mode { WAITING, RACING, COASTING, CRASHED }
 
@@ -37,7 +38,7 @@ var edge := 0.0             ## -1..1, positive = turning left.
 var strain := 0.0           ## Share of the available grip in use. Above 1 the skis skid.
 var tuck := 0.0
 var off_piste := false
-var run_clock := 0.0        ## Seconds since GO.
+var run_clock := -9.0       ## Seconds since GO, negative before it.
 var wind := 0.0             ## Current gust in m/s², positive to the right.
 
 var _yaw := 0.0
@@ -81,8 +82,17 @@ func face(yaw: float) -> void:
 	reset_physics_interpolation()
 
 
+## Sink down for the start. seconds: until GO.
+func load_start(seconds: float) -> void:
+	run_clock = -seconds
+
+
+## GO: the racer jumps out of the hut without being asked.
 func start_racing() -> void:
 	mode = Mode.RACING
+	run_clock = 0.0
+	velocity = -basis.z * SkiPhysics.LAUNCH_SPEED + Vector3.UP * 1.6
+	launched.emit()
 
 
 ## Called after the finish line: input is ignored and the skier brakes.
@@ -94,7 +104,9 @@ func coast() -> void:
 func _physics_process(delta: float) -> void:
 	match mode:
 		Mode.WAITING:
-			visual.pose(0.0, 0.42)
+			run_clock = minf(run_clock + delta, 0.0) if run_clock > -5.0 else run_clock
+			var ready := SkierVisual.start_move(run_clock)
+			visual.pose(0.0, 0.42, ready.y, ready.z)
 		Mode.RACING, Mode.COASTING:
 			run_clock += delta
 			_ski(delta)
@@ -121,8 +133,8 @@ func _ski(delta: float) -> void:
 
 	var grounded := is_on_floor()
 	if grounded:
-		# The start is flat, so the skier poles away without being asked.
-		var idle := racing and braking < 0.1 and speed < 4.0
+		# Skating off the start needs no key, and neither does a standstill.
+		var idle := racing and braking < 0.1 and (speed < 4.0 or run_clock < SkiPhysics.LAUNCH_TIME)
 		_ground_move(delta, braking, tuck_input > 0.5 or idle)
 	else:
 		_yaw += edge * air_turn_rate * delta
@@ -141,7 +153,7 @@ func _ski(delta: float) -> void:
 		floor_snap_length = 0.0
 		jumped.emit()
 	else:
-		floor_snap_length = 0.0 if _should_take_off() else snap_length
+		floor_snap_length = 0.0 if _should_take_off() or run_clock < 0.15 else snap_length
 
 	# In grounded mode move_and_slide() wipes the vertical part of velocity on
 	# every floor contact. On a slope that eats speed each tick, so keep the
@@ -161,7 +173,9 @@ func _ski(delta: float) -> void:
 		_ground_time += delta
 	else:
 		_ground_time = 0.0
-	visual.pose(SkierVisual.lean_for(_side_load), tuck * (1.0 - 0.35 * minf(absf(edge), 1.0)), _crouch)
+	var move := SkierVisual.start_move(run_clock)
+	visual.pose(SkierVisual.lean_for(_side_load) + move.x * (1.0 - absf(edge)),
+		tuck * (1.0 - 0.35 * minf(absf(edge), 1.0)), maxf(_crouch, move.y), move.z)
 
 
 func _ground_move(delta: float, braking: float, pushing: bool) -> void:
@@ -207,8 +221,8 @@ func _ground_move(delta: float, braking: float, pushing: bool) -> void:
 	if off_piste:
 		slow += 1.5 + pace * 0.14  # Deep snow drags harder the faster you go.
 	v = v.move_toward(Vector3.ZERO, slow * delta)
-	if pushing and v.length() < SkiPhysics.PUSH_MAX_SPEED:
-		v += forward * SkiPhysics.PUSH_ACCEL * delta
+	if pushing:
+		v += forward * SkiPhysics.push(v.length(), run_clock) * delta
 	if track.data.crosswind > 0.0 and mode == Mode.RACING:
 		wind = wind_at(run_clock)
 		v += track.right_at(s) * wind * delta
@@ -271,7 +285,8 @@ func _check_landing(before: Vector3) -> void:
 	var impact := -before.dot(get_floor_normal())
 	landed.emit(impact)
 	_crouch = clampf(impact / hard_landing_speed, 0.0, 1.0)
-	velocity *= 1.0 - 0.08 * minf(impact / 4.0, 1.0)  # Every landing scrubs speed.
+	if run_clock > 1.0:
+		velocity *= 1.0 - 0.08 * minf(impact / 4.0, 1.0)  # Every landing scrubs speed.
 	if mode != Mode.RACING:
 		return
 	if impact >= crash_landing_speed:

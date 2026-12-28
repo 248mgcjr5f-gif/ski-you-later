@@ -33,15 +33,15 @@ func setup(skier: PlayerSkier, data: TrackData) -> void:
 func _process(delta: float) -> void:
 	if _skier == null:
 		return
-	var v := clampf(_skier.speed / 34.0, 0.0, 1.0)
+	var v := clampf(_skier.speed / 30.0, 0.0, 1.0)
 	var contact := 1.0 if _skier.is_on_floor() else 0.0
 	var soft := 0.75 if _skier.off_piste else 1.0
 	var edge := contact * clampf(_skier.side_slip / 5.0 + _skier.strain * v * 0.45, 0.0, 1.0)
-	_blend(_glide, contact * sqrt(v) * 0.8, lerpf(0.78, 1.3, v) * soft, delta, 14.0)
+	_blend(_glide, contact * sqrt(v) * 0.8, lerpf(0.75, 1.42, v) * soft, delta, 14.0)
 	_blend(_carve, edge * (1.0 - _ice), lerpf(0.85, 1.12, v) * soft, delta, 18.0)
 	_blend(_scrape, edge * _ice, lerpf(0.9, 1.15, v), delta, 18.0)
 	# Rushing air takes over from the skis at speed, and in every jump.
-	_blend(_rush, v * v * 1.5 + (1.0 - contact) * 0.25, lerpf(0.8, 1.35, v), delta, 3.0)
+	_blend(_rush, v * v * 1.9 + (1.0 - contact) * 0.25, lerpf(0.75, 1.5, v), delta, 3.0)
 	_blend(_breeze, _breeze_level * (1.0 - 0.7 * v), 1.0, delta, 2.0)
 
 

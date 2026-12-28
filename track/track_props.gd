@@ -21,6 +21,8 @@ func build(track: Track) -> void:
 	_rng.seed = track.data.terrain_seed
 	_scatter_trees()
 	_place_gates()
+	_place_sprigs()
+	_place_loose_snow()
 	_place_netting()
 	_place_start_house()
 	_place_finish_gantry()
@@ -254,6 +256,51 @@ func _place_gates() -> void:
 			var turn := _yaw_at(g.s) + (PI if out < 0.0 else 0.0)
 			xforms.append(Transform3D(Basis(Vector3.UP, turn), _track.point_at(g.s, lane)))
 	_gates = _multimesh(_merge(parts), xforms, 700.0)
+
+
+## Fir twigs stuck in the snow along both edges, as real course crews do. They
+## show where the piste ends in flat light, and how fast you are going.
+func _place_sprigs() -> void:
+	const GAP := 5.0
+	var twig := _fir_mesh(1)
+	var s := _track.start_progress + 12.0
+	while s < _track.finish_progress - 5.0:
+		var xforms: Array[Transform3D] = []
+		var end := minf(s + TREE_CHUNK, _track.finish_progress - 5.0)
+		while s < end:
+			for side: float in [-1.0, 1.0]:
+				var p := _track.point_at(s + side * GAP * 0.25, side * (_track.data.half_width + 0.4))
+				var b := Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3.ONE * _rng.randf_range(0.07, 0.10))
+				xforms.append(Transform3D(b, p - Vector3.UP * 0.08))
+			s += GAP
+		_multimesh(twig, xforms, 170.0)
+
+
+## Lumps of snow thrown out by the skiers before you. Too small to feel, but
+## near the camera they make the ground rush by.
+func _place_loose_snow() -> void:
+	const PER_METRE := 2.2
+	const CHUNK := 40.0
+	var lump := SphereMesh.new()
+	lump.radius = 0.5
+	lump.height = 0.8
+	lump.radial_segments = 6
+	lump.rings = 3
+	var snow := _material(_track.data.snow_tint, 0.95)
+	lump.material = snow
+	var s := _track.start_progress + 6.0
+	while s < _track.finish_progress:
+		var xforms: Array[Transform3D] = []
+		for i in int(CHUNK * PER_METRE):
+			var at := s + _rng.randf() * CHUNK
+			var edges := _track.course.edges_at(at)
+			var lane := _rng.randf_range(edges.x - 2.0, edges.y + 2.0)
+			var size := 0.05 + 0.17 * pow(_rng.randf(), 3.0)
+			var b := Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3(size, size * 0.7, size * _rng.randf_range(0.7, 1.5)))
+			xforms.append(Transform3D(b, _track.point_at(at, lane) + Vector3.UP * size * 0.1))
+		var lumps := _multimesh(lump, xforms, 60.0)
+		lumps.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		s += CHUNK
 
 
 ## Knock down the pole that was hit and let it spring back up.

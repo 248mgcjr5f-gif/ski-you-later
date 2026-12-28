@@ -46,13 +46,29 @@ static func lean_for(side_load: float) -> float:
 	return atan(side_load / SkiPhysics.GRAVITY) * 1.05
 
 
+## The start, as extra (lean, crouch, poling) on top of the normal stance.
+## t: seconds after GO, negative during the countdown. The racer sinks down,
+## throws the body out of the hut and then skates and poles up to speed.
+static func start_move(t: float) -> Vector3:
+	if t < 0.0:
+		var loading := smoothstep(-0.95, -0.2, t)
+		return Vector3(0.0, 0.9 * loading, loading)
+	var fade := smoothstep(SkiPhysics.LAUNCH_TIME, SkiPhysics.LAUNCH_TIME - 0.9, t)
+	if fade <= 0.0:
+		return Vector3.ZERO
+	var stroke := cos(TAU * t / 0.8)
+	var skate := sin(TAU * t / 1.6) * smoothstep(0.3, 0.8, t)
+	return Vector3(0.30 * skate, 0.9 * smoothstep(0.18, 0.0, t) + 0.45 * maxf(-stroke, 0.0), stroke) * fade
+
+
 ## lean: radians, positive leans left. tuck: 0..1. crouch: 0..1 after landings.
-func pose(lean: float, tuck: float, crouch := 0.0) -> void:
+## poling: 1 = both hands reaching forward, -1 = pushed through to the back.
+func pose(lean: float, tuck: float, crouch := 0.0, poling := 0.0) -> void:
 	rotation = Vector3.ZERO
 	# Small, irregular knee and hand movement, so nobody looks frozen.
 	var t := Time.get_ticks_msec() * 0.001 + _seed
 	var life := sin(t * 5.3) * 0.5 + sin(t * 8.9 + 1.0) * 0.3
-	_solve(lean, tuck, crouch, life)
+	_solve(lean, tuck, crouch, life, poling)
 	for i in BONES.size():
 		_skeleton.set_bone_pose(i, _pose[i])
 
@@ -62,7 +78,7 @@ func tumble(delta: float, speed: float) -> void:
 	rotation.z += delta * clampf(speed * 0.35, 0.0, 4.0)
 
 
-func _solve(lean: float, tuck: float, crouch: float, life: float) -> void:
+func _solve(lean: float, tuck: float, crouch: float, life: float, poling := 0.0) -> void:
 	_pose.resize(BONES.size())
 	var fwd := Vector3.FORWARD
 	var roll := Basis(Vector3.BACK, lean)
@@ -119,7 +135,11 @@ func _solve(lean: float, tuck: float, crouch: float, life: float) -> void:
 		else:
 			wide = wide.lerp(chest + Vector3(side * 0.46, 0.10, -0.18), carve)
 		var tight := head + Vector3(side * 0.085, -0.20, -0.27)
-		var hand := wide.lerp(tight, tuck * (1.0 - carve))
+		if poling > 0.0:
+			wide = wide.lerp(chest + Vector3(side * 0.26, 0.05, -0.48), poling)
+		else:
+			wide = wide.lerp(chest + Vector3(side * 0.26, -0.34, 0.34), -poling)
+		var hand := wide.lerp(tight, tuck * (1.0 - carve) * (1.0 - absf(poling)))
 		hand = shoulder + (hand - shoulder).limit_length(UPPER_ARM + FOREARM - 0.015)
 		var elbow := _joint(shoulder, hand, UPPER_ARM, FOREARM, Vector3(side * 0.8, -0.6, 0.3).normalized())
 		var inside := ((shoulder + hand) * 0.5 - elbow).normalized()

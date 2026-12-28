@@ -160,8 +160,8 @@ func _build_profile() -> void:
 		var g := steep * (1.0 + data.slope_variation * sin(TAU * d / 380.0))
 		g *= _section_value("slope", 1.0, d)
 		# A short steep ramp out of the start hut, then the hill's own slope.
-		g += 0.30 * smoothstep(1.0, 6.0, d) * smoothstep(30.0, 14.0, d)
-		g *= smoothstep(-1.0, 8.0, d) * smoothstep(data.length + 70.0, data.length - 30.0, d)
+		g += 0.42 * smoothstep(0.0, 3.0, d) * smoothstep(42.0, 18.0, d)
+		g *= smoothstep(-0.5, 4.0, d) * smoothstep(data.length + 70.0, data.length - 30.0, d)
 		_tilt[i] = _section_value("tilt", 0.0, d)
 		_base[i] = y
 		y -= g

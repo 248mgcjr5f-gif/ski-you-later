@@ -7,6 +7,10 @@ const DRAG_UPRIGHT := 0.0046  ## Terminal speed about 23 m/s on a 16 degree slop
 const DRAG_TUCK := 0.0024     ## Terminal speed about 31 m/s on the same slope.
 const PUSH_ACCEL := 3.0       ## Skating push, only below PUSH_MAX_SPEED.
 const PUSH_MAX_SPEED := 7.0
+const LAUNCH_SPEED := 5.0     ## m/s from the jump out of the start hut.
+const LAUNCH_ACCEL := 6.0     ## Skating flat out in the first seconds.
+const LAUNCH_MAX_SPEED := 13.5
+const LAUNCH_TIME := 3.2      ## Seconds of skating after the jump.
 const BRAKE_DECEL := 7.0
 
 const HOLD_UPRIGHT := 14.0    ## Sideways m/s² the edges carry on packed snow.
@@ -20,6 +24,13 @@ const SKID_GRIP := 0.55       ## Share of the grip left once the skis slide.
 static func resistance(speed: float, tuck: float) -> float:
 	var k := lerpf(DRAG_UPRIGHT, DRAG_TUCK, tuck)
 	return SNOW_FRICTION * GRAVITY + k * speed * speed
+
+
+## Push from skating and poling. since_start: seconds after GO.
+static func push(speed: float, since_start: float) -> float:
+	if since_start < LAUNCH_TIME and speed < LAUNCH_MAX_SPEED:
+		return LAUNCH_ACCEL
+	return PUSH_ACCEL if speed < PUSH_MAX_SPEED else 0.0
 
 
 ## Most sideways grip available. Past this the skis skid instead of carving.

@@ -36,7 +36,7 @@ func simulate(track: Track, who: RaceEntry, skill: float, seed_value: int) -> vo
 	var fails_at := rng.randi_range(2, course.gates.size() - 1) if rng.randf() < 0.05 else -1
 
 	var s := track.start_progress - 1.0
-	var v := 0.0
+	var v := SkiPhysics.LAUNCH_SPEED
 	var crouch := 0.0
 	var t := 0.0
 	var off_line := 0.0
@@ -50,13 +50,13 @@ func simulate(track: Track, who: RaceEntry, skill: float, seed_value: int) -> vo
 		var braking := clampf((v - limit) * 0.6, 0.0, 1.0)
 		if s > track.finish_progress:
 			braking = 0.7
-		var wants_tuck := braking <= 0.0 and absf(side_load) < tucked_hold and v > 6.0
+		var wants_tuck := braking <= 0.0 and absf(side_load) < tucked_hold and t > SkiPhysics.LAUNCH_TIME * 0.8
 		crouch = move_toward(crouch, form if wants_tuck else 0.0, STEP * 2.5)
 		var accel := SkiPhysics.GRAVITY * course.grade_at(s) - SkiPhysics.resistance(v, crouch)
 		accel -= SkiPhysics.CARVE_COST * minf(absf(side_load) / SkiPhysics.HOLD_UPRIGHT, 1.0)
 		accel -= braking * SkiPhysics.BRAKE_DECEL
-		if v < SkiPhysics.PUSH_MAX_SPEED and braking == 0.0:
-			accel += SkiPhysics.PUSH_ACCEL
+		if braking == 0.0:
+			accel += SkiPhysics.push(v, t)
 		v = maxf(0.0, v + accel * STEP)
 		var before := s
 		s += v * STEP / course.stretch_at(s)
