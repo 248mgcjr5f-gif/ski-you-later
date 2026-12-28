@@ -2,7 +2,7 @@ config_version=5
 
 [application]
 
-config/name="Fly to the Ski"
+config/name="Ski You Later"
 run/main_scene="res://ui/main_menu.tscn"
 config/features=PackedStringArray("4.8", "Forward Plus")
 boot_splash/bg_color=Color(0.039, 0.086, 0.149, 1)

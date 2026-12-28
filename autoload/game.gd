@@ -7,7 +7,7 @@ enum Difficulty { EASY, NORMAL, HARD }
 const RACE_SCENE := "res://race/race.tscn"
 const MENU_SCENE := "res://ui/main_menu.tscn"
 const CEREMONY_SCENE := "res://ui/ceremony.tscn"
-const SAVE_PATH := "user://fly_to_the_ski.cfg"
+const SAVE_PATH := "user://ski_you_later.cfg"
 const TRACK_PATHS: Array[String] = [
 	"res://data/tracks/01_larkspur_valley.tres",
 	"res://data/tracks/02_lantern_birch.tres",

@@ -194,7 +194,7 @@ func _net(from: float, to: float, lane: float, color: Color, solid := false) -> 
 
 ## Low advertising boards in front of the crowd. The names are made up.
 func _banners(from: float, to: float, lane: float) -> void:
-	const NAMES: Array[String] = ["FLY TO THE SKI", "KITE & LARCH", "POLAR TEA", "SNOWLINE FM"]
+	const NAMES: Array[String] = ["SKI YOU LATER", "KITE & LARCH", "POLAR TEA", "SNOWLINE FM"]
 	const COLORS: Array[Color] = [Color("12306b"), Color("f1f3f5"), Color("c4231c"), Color("f2b10e")]
 	var s := from + 3.0
 	var i := 0
@@ -338,12 +338,12 @@ func _place_start_house() -> void:
 		_box(hut, Vector3(0.06, 1.2, 2.2), Vector3(side * 1.78, 1.6, 0), BLUE)
 		_sign(hut, "KITE", Vector3(side * 2.35, 2.2, -1.57), PI, 0.0032)
 		_sign(hut, "LARCH", Vector3(side * 2.35, 1.6, -1.57), PI, 0.0028)
-		_sign(hut, "FLY TO THE SKI", Vector3(side * 1.74, 1.6, 0), -side * PI * 0.5, 0.0034)
+		_sign(hut, "SKI YOU LATER", Vector3(side * 1.74, 1.6, 0), -side * PI * 0.5, 0.0034)
 		# The two posts that hold the starting wand.
 		_box(hut, Vector3(0.14, 0.85, 0.14), Vector3(side * 0.62, 0.42, -1.1), Color(0.93, 0.94, 0.96))
 	_box(hut, Vector3(5.8, 0.75, 3.0), Vector3(0, 3.42, 0), RED)
 	_box(hut, Vector3(6.2, 0.1, 3.4), Vector3(0, 3.84, 0), Color(0.93, 0.95, 0.98))
-	_sign(hut, "FLY TO THE SKI", Vector3(0, 3.42, 1.54), 0.0, 0.0056)
+	_sign(hut, "SKI YOU LATER", Vector3(0, 3.42, 1.54), 0.0, 0.0056)
 	_sign(hut, _track.data.display_name.to_upper(), Vector3(0, 3.42, -1.54), PI, 0.0056)
 
 
@@ -384,7 +384,7 @@ func _place_finish_gantry() -> void:
 		var z: float = face[0]
 		_sign(gantry, "FINISH", Vector3(0, HIGH, z), face[1], 0.017)
 		for side: float in [-1.0, 1.0]:
-			_sign(gantry, "FLY TO THE SKI" if side < 0.0 else "KITE & LARCH", Vector3(side * half * 0.62, HIGH, z), face[1], 0.0085)
+			_sign(gantry, "SKI YOU LATER" if side < 0.0 else "KITE & LARCH", Vector3(side * half * 0.62, HIGH, z), face[1], 0.0085)
 
 
 ## Two small posts with a light beam at every intermediate time.

@@ -25,6 +25,7 @@ var narrow := false         ## Taller than wide: stack things vertically.
 func _ready() -> void:
 	if web and touch:
 		quality = Quality.LOW
+	_adopt_old_saves()
 	var file := ConfigFile.new()
 	if file.load(SAVE_PATH) == OK:
 		for key in _keys():
@@ -34,6 +35,16 @@ func _ready() -> void:
 	if web:
 		get_window().size_changed.connect(_fit_browser)
 		_fit_browser()
+
+
+## Up to build 9 the game was called "Fly to the Ski". Godot names the save folder
+## after the game, so bring times, cups and settings along once.
+func _adopt_old_saves() -> void:
+	var old := OS.get_user_data_dir().get_base_dir().path_join("Fly to the Ski")
+	for pair: Array in [["settings.cfg", SAVE_PATH], ["fly_to_the_ski.cfg", "user://ski_you_later.cfg"]]:
+		var from := old.path_join(pair[0])
+		if FileAccess.file_exists(from) and not FileAccess.file_exists(pair[1]):
+			DirAccess.copy_absolute(from, ProjectSettings.globalize_path(pair[1]))
 
 
 ## Change one setting by property name, e.g. Settings.change("motion_blur", 0.5).

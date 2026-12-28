@@ -14,7 +14,7 @@ def fit(d,msg,box,fill):
     d.text(((x0+x1)/2-(l+r)/2,(y0+y1)/2-(t+b)/2),msg,font=f,fill=fill)
 for i in range(12):
     c=Image.new("RGB",(W,H),(244,245,247)); d=ImageDraw.Draw(c)
-    d.rectangle((0,96,W,166),fill=(18,40,92)); fit(d,"FLY TO THE SKI",(70,110,W-70,152),(255,255,255))
+    d.rectangle((0,96,W,166),fill=(18,40,92)); fit(d,"SKI YOU LATER",(70,110,W-70,152),(255,255,255))
     fit(d,str(i+1),(110,186,W-110,392),(14,16,22))
     d.polygon([(0,418),(W,404),(W,470),(0,484)],fill=(206,32,28)); fit(d,"KITE & LARCH",(90,424,W-90,462),(255,255,255))
     for k in range(5): d.polygon([(0+k*16,190),(8+k*16,190),(8+k*16-26,390),(-26+k*16,390)],fill=(206,32,28) if k%2==0 else (18,40,92)); d.polygon([(W-k*16,190),(W-8-k*16,190),(W-8-k*16+26,390),(W+26-k*16,390)],fill=(206,32,28) if k%2==0 else (18,40,92))

@@ -70,7 +70,7 @@ func _home() -> void:
 	_margin.add_child(rows)
 	var top := Look.columns()
 	rows.add_child(top)
-	var name_label := Look.title("Fly to\nthe Ski", 100 if narrow else 120)
+	var name_label := Look.title("Ski You\nLater", 100 if narrow else 120)
 	name_label.add_theme_constant_override(&"line_spacing", -44)
 	top.add_child(name_label)
 	top.add_child(Look.gap())

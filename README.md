@@ -1,4 +1,4 @@
-# Fly to the Ski
+# Ski You Later
 
 A downhill against the clock. Skiers start one at a time from the hut, and the
 gap to the leader shows at four intermediate times.
@@ -29,7 +29,7 @@ Space or A/Cross jump (also skips the other skiers' runs), R restart, Esc pause 
 as an invented time (`record_*` in `data/tracks`). A faster time by you or a
 rival, in any mode, replaces it. A competition is saved after every race, so
 you can leave and continue later. Leaving during a race means skiing that race
-again. Records, cups and the competition are in `user://fly_to_the_ski.cfg`.
+again. Records, cups and the competition are in `user://ski_you_later.cfg`.
 
 ## Menus
 
