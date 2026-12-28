@@ -27,10 +27,16 @@ func apply(data: TrackData) -> void:
 	sun.shadow_enabled = true
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
 	sun.directional_shadow_max_distance = 140.0 if quality == Settings.Quality.LOW else 220.0
+	# Most of the detail goes to the first metres, where the racer is.
+	sun.directional_shadow_split_1 = 0.045
+	sun.directional_shadow_split_2 = 0.14
+	sun.directional_shadow_split_3 = 0.4
 	sun.directional_shadow_blend_splits = quality == Settings.Quality.HIGH
 	# Above 0 this switches on contact-hardening shadows (Forward+ only).
-	sun.light_angular_distance = 0.5 if quality == Settings.Quality.HIGH else 0.0
-	sun.shadow_blur = 1.0
+	# Shadows start sharp at the skis and soften with distance, like real ones.
+	sun.light_angular_distance = data.sun_size_deg if quality != Settings.Quality.LOW else 0.0
+	# Renderers without that get an even blur instead.
+	sun.shadow_blur = clampf(0.9 + data.sun_size_deg * 0.6, 1.0, 2.5)
 	_build_clouds(data)
 	snowfall.emitting = data.snowfall > 0.0
 	snowfall.visible = data.snowfall > 0.0
@@ -112,8 +118,12 @@ func _environment(data: TrackData) -> Environment:
 	e.fog_sky_affect = 0.0 if data.fog_density < 0.003 else 0.3
 
 	e.ssao_enabled = quality != Settings.Quality.LOW
-	e.ssao_radius = 1.2
-	e.ssao_intensity = 1.6
+	e.ssao_radius = 0.9
+	e.ssao_intensity = 2.6
+	e.ssao_power = 1.6
+	# A little in direct sun too, so boots and tree trunks sit in the snow.
+	e.ssao_light_affect = 0.25
+	e.ssao_ao_channel_affect = 0.3
 	e.ssil_enabled = false  # Costly, and hardly visible on open snow.
 
 	e.glow_enabled = true

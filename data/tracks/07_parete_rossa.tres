@@ -34,6 +34,7 @@ sun_yaw_deg = -75.0
 sky_top = Color(0.2, 0.2, 0.42, 1)
 sky_horizon = Color(0.93, 0.66, 0.55, 1)
 ambient_energy = 0.42
+sun_size_deg = 0.7
 fog_density = 0.0008
 description = "Blue ice between glowing limestone walls at sunset. Narrow, steep and unforgiving."
 cloud_cover = 0.0

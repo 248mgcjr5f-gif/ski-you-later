@@ -52,6 +52,7 @@ enum TreeStyle { NONE, CONIFER, BIRCH }
 @export_range(0.0, 1.0) var spindrift := 0.25  ## Loose snow blowing over the ground.
 @export var ambient_energy := 0.6
 @export var fog_density := 0.0008
+@export var sun_size_deg := 0.55        ## Real sun: 0.53. Larger = softer shadows, for haze and cloud.
 @export var volumetric_density := 0.0   ## 0 = volumetric fog off.
 @export var snowfall := 0.0             ## 0..1
 @export var floodlights := false

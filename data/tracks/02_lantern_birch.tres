@@ -30,6 +30,7 @@ sun_yaw_deg = 70.0
 sky_top = Color(0.22, 0.24, 0.42, 1)
 sky_horizon = Color(0.7, 0.66, 0.68, 1)
 ambient_energy = 0.95
+sun_size_deg = 0.9
 fog_density = 0.0013
 snowfall = 0.9
 description = "Dusk in deep powder. Birch trunks close in on both sides while heavy snow falls."

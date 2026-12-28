@@ -21,6 +21,18 @@ HDR, for lighting) and `sky_sun_deg` (where the sun is in the photo).
 
 Close-ups of the racer: `godot --path . res://tests/racer_view.tscn -- out=/tmp/racer`
 
+## Light and shading
+
+| Effect | Desktop (Forward+) | Browser (Compatibility) | Where to tune it |
+|---|---|---|---|
+| Ambient occlusion | SSAO on Medium and High | SSAO on Medium and High | `track/track_mood.gd` |
+| HDRI sky | HDR photo lights the scene and brightens the visible sky | Same | `shaders/photo_sky.gdshader` |
+| Soft shadows | Softer with distance, on Medium and High | Even blur | `sun_size_deg` in each track |
+| Subsurface scattering | Screen-space scattering plus wrapped light | Wrapped light only | `scatter` in `snow.gdshader` and `racer_gear.gdshader` |
+
+Compare with an effect off:
+`godot --path . res://tests/racer_view.tscn -- out=/tmp/a off=ao` (also `soft`, `scatter`, `hdr`)
+
 Graphics start on Medium. Change them under Settings in the menu or pause screen.
 
 Tested by script on Linux in Godot 4.8-stable. Not yet played by hand, and not profiled on a real GPU.

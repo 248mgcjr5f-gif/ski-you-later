@@ -1,6 +1,7 @@
 shader_type spatial;
 
 #include "res://shaders/rock.gdshaderinc"
+#include "res://shaders/scatter_light.gdshaderinc"
 
 uniform vec3 snow_tint : source_color = vec3(0.93, 0.96, 1.0);
 uniform vec3 rock_color : source_color = vec3(0.33, 0.33, 0.36);
@@ -14,13 +15,14 @@ uniform float ice : hint_range(0.0, 1.0) = 0.0;
 // Loose snow blowing across the ground.
 uniform float spindrift : hint_range(0.0, 1.0) = 0.0;
 uniform float sparkle : hint_range(0.0, 2.0) = 0.35;
-uniform float scatter : hint_range(0.0, 1.0) = 0.25;
+uniform float scatter : hint_range(0.0, 1.0) = 0.8;
 uniform sampler2D snow_detail : repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D rock_detail_map : repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D variation : repeat_enable, filter_linear_mipmap_anisotropic;
 
 varying vec3 world_pos;
 varying vec3 world_normal;
+varying float snowy;
 
 float hash(vec2 p) {
 	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
@@ -93,10 +95,18 @@ void fragment() {
 	ROUGHNESS = mix(mix(snow_rough, ice_rough, ice * piste), 0.92, rock);
 	SPECULAR = 0.35;
 	AO = mix(mix(0.78, 1.0, smoothstep(0.2, 0.6, grit)), clamp(rock_tone, 0.45, 1.0), rock);
-	SSS_STRENGTH = scatter * (1.0 - rock);
+	snowy = 1.0 - rock;
+	SSS_STRENGTH = scatter * snowy;
 
 	// Sparkle: rare bright cells that switch on with the view angle, near only.
 	vec2 cell = floor(world_pos.xz * 55.0);
 	float glint = step(0.985, hash(cell + floor(VIEW.xy * 14.0)));
 	EMISSION = vec3(glint * sparkle * (1.0 - rock) * (1.0 - smoothstep(4.0, 22.0, dist)));
+}
+
+void light() {
+	vec3 reach = vec3(0.10, 0.22, 0.42) * scatter * snowy;
+	vec3 lit = scatter_shadow(ATTENUATION, reach) * LIGHT_COLOR;
+	DIFFUSE_LIGHT += scatter_diffuse(dot(NORMAL, LIGHT), reach) * lit / PI;
+	SPECULAR_LIGHT += scatter_highlight(NORMAL, LIGHT, VIEW, ROUGHNESS, vec3(0.02)) * ATTENUATION * LIGHT_COLOR * SPECULAR_AMOUNT;
 }
