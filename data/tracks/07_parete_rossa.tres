@@ -3,6 +3,7 @@
 [ext_resource type="Script" path="res://data/track_data.gd" id="1"]
 [ext_resource type="Texture2D" path="res://assets/sky/07_parete.jpg" id="sky"]
 [ext_resource type="Texture2D" path="res://assets/sky/07_parete_light.hdr" id="light"]
+[ext_resource type="Texture2D" path="res://ui/art/parete.jpg" id="photo"]
 
 [resource]
 script = ExtResource("1")
@@ -49,3 +50,8 @@ tree_line = 150.0
 sky_texture = ExtResource("sky")
 sky_light = ExtResource("light")
 sky_sun_deg = 216.0
+photo = ExtResource("photo")
+record_name = "Luca Dellarocca"
+record_code = "ITA"
+record_time = 121.48
+record_splits = PackedFloat32Array(24.43, 46.25, 73.00, 97.08)

@@ -3,6 +3,7 @@
 [ext_resource type="Script" path="res://data/track_data.gd" id="1"]
 [ext_resource type="Texture2D" path="res://assets/sky/06_viento.jpg" id="sky"]
 [ext_resource type="Texture2D" path="res://assets/sky/06_viento_light.hdr" id="light"]
+[ext_resource type="Texture2D" path="res://ui/art/viento.jpg" id="photo"]
 
 [resource]
 script = ExtResource("1")
@@ -47,3 +48,8 @@ sky_light = ExtResource("light")
 sky_sun_deg = 229.0
 ambient_energy = 0.36
 sky_energy = 0.72
+photo = ExtResource("photo")
+record_name = "Tomas Arriagada"
+record_code = "CHI"
+record_time = 101.74
+record_splits = PackedFloat32Array(20.77, 40.40, 61.57, 82.81)

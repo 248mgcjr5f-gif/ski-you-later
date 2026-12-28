@@ -4,7 +4,9 @@ extends Node3D
 
 const CPU_SCENE := preload("res://skiers/cpu_skier.tscn")
 const RIVALS := 11
-const PLAYER_BIB := 8
+
+signal loading(share: float)   ## 0..1 while the course is being built.
+signal built                   ## Everything is there and the race has begun.
 
 @onready var track: Track = $Track
 @onready var mood: TrackMood = $Mood
@@ -22,33 +24,63 @@ const PLAYER_BIB := 8
 var _touch: TouchControls
 var _tv := TvCamera.new()
 var _flecks := SpeedFlecks.new()
+var _runs: Array[CpuRun] = []
 var _colors := {}            ## RaceEntry -> suit colour
 
 
 func _ready() -> void:
 	process_priority = 100  # After the cameras, so the blur uses where they are now.
-	var data := Game.current_track()
+	set_process(false)
+	player.process_mode = Node.PROCESS_MODE_DISABLED
+	hud.hide()
+	if Game.session == null:  # The scene was started by itself from the editor.
+		Game.session = Session.create(Session.Mode.SINGLE)
+	var view := get_viewport()
+	view.disable_3d = true  # Nothing to see yet, so do not draw it.
+	await track.build(Game.current_track(), func(share: float) -> void: loading.emit(share))
+	_set_up()
+	view.disable_3d = false
+	for i in 3:
+		await get_tree().process_frame  # The first frames prepare the shaders.
+	player.process_mode = Node.PROCESS_MODE_INHERIT
+	hud.show()
+	set_process(true)
+	_begin()
+	built.emit()
+
+
+func _set_up() -> void:
+	var data := track.data
 	var tuning := Game.tuning()
-	track.build(data)
 	mood.apply(data)
-	var runs := _simulate_rivals(float(tuning.cpu))
+	if Game.session.has_rivals():
+		_runs = _simulate_rivals(float(tuning.cpu))
 	add_child(_tv)
 	add_child(_flecks)
-	player.visual.build(Color("ff5a1f"), PLAYER_BIB)
+	player.visual.build(Color("ff5a1f"), Session.PLAYER_BIB)
 	player.crash_speed = tuning.crash_speed
 	player.place(track, track.start_progress - 1.0, 0.0)
 	camera.follow(player)
 	camera.make_current()
 	player_audio.setup(player, data)
 	mood.follow(camera)
-	var entry := RaceEntry.create(Game.player_name, Game.player_country, Game.player_code, PLAYER_BIB, true)
 	hud.setup(track, player, camera)
 	_connect_signals()
 	if Settings.touch:
 		_touch = TouchControls.new()
 		_touch.pause_pressed.connect(pause_menu.toggle)
 		add_child(_touch)
-	manager.begin(track, player, entry, runs, float(tuning.gate_penalty), _make_rival, Game.watch_first)
+
+
+func _begin() -> void:
+	var session := Game.session
+	var entry := RaceEntry.create(Game.player_name, Game.player_country, Game.player_code, Session.PLAYER_BIB, true)
+	var earlier: Array[RaceEntry] = []
+	match session.mode:
+		Session.Mode.SINGLE: earlier = session.ranking()
+		Session.Mode.TRIAL: earlier = [Game.record(track.data)]
+	manager.begin(track, player, entry, _runs, earlier, float(Game.tuning().gate_penalty), _make_rival,
+		session.watch_before(), session.watch_after())
 
 
 func _connect_signals() -> void:
@@ -71,8 +103,6 @@ func _connect_signals() -> void:
 	manager.results_ready.connect(_on_results_ready)
 	player.stumbled.connect(_on_player_stumbled)
 	player.landed.connect(_on_player_landed)
-	results.retry_pressed.connect(Game.retry)
-	results.menu_pressed.connect(Game.go_to_menu)
 
 
 func _process(delta: float) -> void:
@@ -104,11 +134,13 @@ func _unhandled_input(event: InputEvent) -> void:
 ## Rivals ski alone, so their runs are worked out here in one go.
 func _simulate_rivals(skill_scale: float) -> Array[CpuRun]:
 	var rng := RandomNumberGenerator.new()
-	rng.seed = Game.field_seed
+	rng.seed = Game.session.field_seed
 	var runs: Array[CpuRun] = []
 	var bib := 1
-	for info in Competitors.pick(RIVALS, rng):
-		if bib == PLAYER_BIB:
+	var field := Competitors.pick(RIVALS, rng)  # The same skiers and bibs every round.
+	rng.seed = Game.session.run_seed()
+	for info in field:
+		if bib == Session.PLAYER_BIB:
 			bib += 1
 		var entry := RaceEntry.create(info.name, info.country, info.code, bib)
 		var run := CpuRun.new()
@@ -140,7 +172,7 @@ func _on_air(run: CpuRun) -> void:
 
 
 func _on_split_passed(entry: RaceEntry, index: int, gap: float, rank: int) -> void:
-	hud.show_split(index, entry.splits[index], gap, rank)
+	hud.show_split(index, entry.splits[index], gap, rank if Game.session.has_rivals() else 0)
 	if entry.is_player:
 		race_audio.play_split(is_nan(gap) or gap <= 0.0)
 
@@ -181,8 +213,8 @@ func _on_finished(entry: RaceEntry, gap: float, rank: int) -> void:
 	if entry.status == RaceEntry.Status.DNF:
 		hud.flash("%s is out" % entry.racer_name, 2.4)
 		return
-	var record := entry.is_player and Game.submit_time(track.data.id, entry.time)
-	hud.show_finish(entry, gap, rank, record)
+	var record := entry.is_player and entry.time < Game.record(track.data).time
+	hud.show_finish(entry, gap, rank if Game.session.has_rivals() else 0, record)
 	if entry.is_player:
 		race_audio.play_finish()
 
@@ -192,4 +224,12 @@ func _on_results_ready(entries: Array[RaceEntry]) -> void:
 	if _touch:
 		_touch.queue_free()
 		_touch = null
-	results.show_results(track.data, entries)
+	var record: RaceEntry = null
+	var old := Game.record(track.data)
+	for e in entries:  # Fastest first, so only the best can be the new record.
+		if Game.submit_run(track.data, e):
+			record = e
+	Game.session.take_result(entries)
+	if Game.session.mode == Session.Mode.COMPETITION:
+		Game.save_competition()
+	results.show_results(track.data, entries, old, record)

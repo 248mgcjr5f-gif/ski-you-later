@@ -34,7 +34,12 @@ func update(track: Track, subject: Node3D, rush: float, delta: float) -> void:
 		_turn = _turn.lerp(spin.get_axis() * spin.get_angle() / delta if spin.get_angle() > 0.00001 else Vector3.ZERO, t)
 	_last = now
 	_last_camera = camera
+	draw_for(track, subject, camera, _move, _turn * (TURN_SHARE if camera is ChaseCamera else 0.6), rush)
 
+
+## move: m/s and turn: rad/s of the camera, in world space.
+func draw_for(track: Track, subject: Node3D, camera: Camera3D, move: Vector3, turn: Vector3, rush: float) -> void:
+	var now := camera.global_transform.orthonormalized()
 	var head: Vector3 = subject.global_basis * (subject.get(&"visual") as SkierVisual).head_position() + subject.get_global_transform_interpolated().origin
 	var to_view := now.basis.inverse()
 	var at := subject.get_global_transform_interpolated().origin
@@ -49,8 +54,8 @@ func update(track: Track, subject: Node3D, rush: float, delta: float) -> void:
 	m.set_shader_parameter(&"darken", 0.28 * rush * Settings.motion_blur)
 	m.set_shader_parameter(&"samples", 8 if Settings.quality == Settings.Quality.LOW else 14)
 	m.set_shader_parameter(&"focal", Vector2(tall * size.y / maxf(size.x, 1.0), tall))
-	m.set_shader_parameter(&"camera_move", to_view * _move)
-	m.set_shader_parameter(&"camera_turn", to_view * _turn * (TURN_SHARE if camera is ChaseCamera else 0.6))
+	m.set_shader_parameter(&"camera_move", to_view * move)
+	m.set_shader_parameter(&"camera_turn", to_view * turn)
 	m.set_shader_parameter(&"ground_point", to_view * (at - now.origin))
 	m.set_shader_parameter(&"ground_normal", to_view * right.cross(downhill).normalized())
 	m.set_shader_parameter(&"to_right", to_view * right)

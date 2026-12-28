@@ -185,6 +185,8 @@ func show_standings(done: Array[RaceEntry]) -> void:
 
 
 func _ordinal(rank: int) -> String:
+	if rank < 1:
+		return ""
 	return "%d%s" % [rank, {1: "st", 2: "nd", 3: "rd"}.get(rank, "th")]
 
 
@@ -209,7 +211,7 @@ func _draw_marks() -> void:
 		color = BEHIND
 	_marks.draw_rect(bar.grow(3.0), Color(0, 0, 0, 0.4))
 	_marks.draw_rect(Rect2(bar.position, Vector2(bar.size.x * used, bar.size.y)), color)
-	_marks.draw_string(ThemeDB.fallback_font, bar.position + Vector2(0, -8), "GRIP", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(1, 1, 1, 0.8))
+	_marks.draw_string(Look.LABEL_FONT, bar.position + Vector2(0, -8), "GRIP", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(1, 1, 1, 0.8))
 	var limit := bar.position.x + bar.size.x / 1.35
 	_marks.draw_line(Vector2(limit, bar.position.y - 5.0), Vector2(limit, bar.end.y + 5.0), Color.WHITE, 2.0)
 	if Game.difficulty == Game.Difficulty.HARD or next_gate >= _track.course.gates.size():
@@ -219,6 +221,8 @@ func _draw_marks() -> void:
 	if _camera.is_position_behind(at):
 		return
 	var p := _camera.unproject_position(at)
+	if not Rect2(Vector2.ZERO, view).grow(60.0).has_point(p):
+		return
 	var size := clampf(620.0 / _camera.global_position.distance_to(at), 9.0, 26.0)
 	_marks.draw_colored_polygon(PackedVector2Array([
 		p + Vector2(-size, -size), p + Vector2(size, -size), p + Vector2(0, size * 0.4)]), Color(1.0, 0.42, 0.1, 0.9))
@@ -242,10 +246,10 @@ func show_out(reason: String) -> void:
 
 
 func show_finish(entry: RaceEntry, gap: float, rank: int, record: bool) -> void:
-	_split_label.modulate = AHEAD if rank == 1 else BEHIND
+	_split_label.modulate = AHEAD if is_nan(gap) or gap <= 0.0 else BEHIND
 	_split_label.text = "%s   %s   %s" % [RaceEntry.format_time(entry.time), "" if is_nan(gap) else RaceEntry.format_gap(gap), _ordinal(rank)]
 	_split_left = 8.0
 	if entry.penalty > 0.0:
 		flash("Including %.0f s for missed gates" % entry.penalty, 6.0)
 	elif record:
-		flash("Your best run here", 6.0)
+		flash("New course record", 6.0)

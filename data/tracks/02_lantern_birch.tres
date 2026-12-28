@@ -3,6 +3,7 @@
 [ext_resource type="Script" path="res://data/track_data.gd" id="1"]
 [ext_resource type="Texture2D" path="res://assets/sky/02_birch.jpg" id="sky"]
 [ext_resource type="Texture2D" path="res://assets/sky/02_birch_light.hdr" id="light"]
+[ext_resource type="Texture2D" path="res://ui/art/birch.jpg" id="photo"]
 
 [resource]
 script = ExtResource("1")
@@ -45,3 +46,8 @@ tree_line = 200.0
 sky_texture = ExtResource("sky")
 sky_light = ExtResource("light")
 sky_sun_deg = 231.0
+photo = ExtResource("photo")
+record_name = "Kenta Morizono"
+record_code = "JPN"
+record_time = 70.25
+record_splits = PackedFloat32Array(13.93, 27.27, 42.80, 57.42)

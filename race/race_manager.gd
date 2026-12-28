@@ -51,6 +51,8 @@ var _queue: Array[CpuRun] = []
 var _shown_splits := 0
 var _shown_done := false
 var _make_skier: Callable
+var _earlier: Array[RaceEntry] = []  ## Best runs from before: earlier rounds, or the record.
+var _watch_after := true
 
 
 func _ready() -> void:
@@ -59,7 +61,10 @@ func _ready() -> void:
 
 
 ## make_skier: func(run: CpuRun) -> CpuSkier, so this node needs no scenes.
-func begin(track: Track, player: PlayerSkier, entry: RaceEntry, runs: Array[CpuRun], gate_penalty: float, make_skier: Callable, watch: bool) -> void:
+## earlier: results that already count, which the player has to beat.
+func begin(track: Track, player: PlayerSkier, entry: RaceEntry, runs: Array[CpuRun], earlier: Array[RaceEntry], gate_penalty: float, make_skier: Callable, watch_before: bool, watch_after: bool) -> void:
+	_earlier = earlier
+	_watch_after = watch_after
 	_track = track
 	_player = player
 	_runs = runs
@@ -74,7 +79,7 @@ func begin(track: Track, player: PlayerSkier, entry: RaceEntry, runs: Array[CpuR
 	for run in runs:
 		if run.entry.bib < entry.bib:
 			last_before = run
-	if watch and last_before:
+	if watch_before and last_before:
 		state = State.BEFORE
 		_queue = [last_before]
 		_show_next(SHOW_BEFORE)
@@ -93,12 +98,20 @@ func skip() -> void:
 			_show_results()
 
 
-## Everyone whose run is over, best first. The rival on screen is not in it yet.
+## Everyone whose run is over, best first, each with their best run so far. The
+## rival on screen is not in it yet.
 func standings() -> Array[RaceEntry]:
-	var done: Array[RaceEntry] = []
+	var found := {}
+	for e in _earlier:
+		found[e.bib] = e
 	for e in entries:
-		if _is_done(e):
-			done.append(e)
+		if not _is_done(e):
+			continue
+		var old: RaceEntry = found.get(e.bib)
+		if old == null or (e.status == RaceEntry.Status.FINISHED and (old.status != e.status or e.time < old.time)):
+			found[e.bib] = e
+	var done: Array[RaceEntry] = []
+	done.assign(found.values())
 	RaceEntry.sort(done)
 	return done
 
@@ -107,6 +120,12 @@ func standings() -> Array[RaceEntry]:
 func leader() -> RaceEntry:
 	var done := standings()
 	return done[0] if not done.is_empty() and done[0].status == RaceEntry.Status.FINISHED else null
+
+
+## The player gives up this run from the pause menu.
+func give_up() -> void:
+	if state == State.RUN:
+		_player.force_out("Gave up")
 
 
 func _is_done(e: RaceEntry) -> bool:
@@ -134,8 +153,8 @@ func _physics_process(delta: float) -> void:
 			_step_player(delta)
 		State.RUN_DONE:
 			_timer -= delta
-			if _timer <= 0.0 and player_entry.status == RaceEntry.Status.DNF:
-				_show_results()  # Straight to "Race again": nothing left to wait for.
+			if _timer <= 0.0 and (not _watch_after or player_entry.status == RaceEntry.Status.DNF):
+				_show_results()  # Out, or nobody left to wait for.
 			elif _timer <= 0.0:
 				_queue = []
 				for run in _runs:
@@ -318,12 +337,11 @@ func _emit_split(entry: RaceEntry, index: int) -> void:
 	var best := INF
 	var rank := 1
 	for e in standings():
-		if e != entry and e.splits.size() > index:
-			if e.splits[index] < mine:
-				rank += 1
+		if e.bib != entry.bib and e.splits.size() > index and e.splits[index] < mine:
+			rank += 1
 	# The gap is to whoever leads the race, not to the best split.
 	var first := leader()
-	if first and first != entry:
+	if first and first != entry and first.splits.size() > index:
 		best = first.splits[index]
 	split_passed.emit(entry, index, mine - best if best < INF else NAN, rank)
 
@@ -334,7 +352,7 @@ func _finish(entry: RaceEntry) -> void:
 	for e in standings():
 		if e != entry and e.status == RaceEntry.Status.FINISHED:
 			best = minf(best, e.time)
-			if e.time < entry.time:
+			if e.time < entry.time and e.bib != entry.bib:
 				rank += 1
 	finished.emit(entry, entry.time - best if best < INF else NAN, rank)
 

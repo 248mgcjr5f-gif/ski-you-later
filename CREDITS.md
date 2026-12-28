@@ -15,7 +15,12 @@ Everything in `audio/sfx`. Made on a free account, which does not allow
 commercial use and asks for "elevenlabs.io" in the title of anything published.
 Regenerate the sounds on a paid plan, or replace them, before selling the game.
 
+## Barlow, by The Barlow Project Authors
+
+The typeface of all menus and boards, SIL Open Font License 1.1. See `ui/fonts/OFL.txt`.
+
 ## Made for this project
 
+The pictures in the menus are taken in the game itself (`tools/postcards`). The cup is modelled in code.
 The racers and all their textures (see `tools/racer`), spectators, birches, buildings, terrain, mountains, clouds, aurora,
 start beeps and finish chime. Board sponsors and racers are invented.

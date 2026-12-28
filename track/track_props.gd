@@ -16,26 +16,32 @@ var _track: Track
 var _rng := RandomNumberGenerator.new()
 
 
-func build(track: Track) -> void:
+func build(track: Track, report := Callable()) -> void:
 	_track = track
 	_rng.seed = track.data.terrain_seed
-	_scatter_trees()
-	_place_gates()
-	_place_sprigs()
-	_place_loose_snow()
-	_place_netting()
-	_place_start_house()
-	_place_finish_gantry()
-	_place_timing_posts()
-	_place_crowd(track.finish_progress - 60.0, track.finish_progress + 30.0, 500)
-	_place_crowd(track.start_progress - 10.0, track.start_progress + 25.0, 90)
 	var mid := lerpf(track.start_progress, track.finish_progress, 0.55)
-	_place_crowd(mid - 20.0, mid + 20.0, 140)
-	_build_backdrop()
+	var steps: Array[Callable] = [
+		_scatter_trees,
+		_place_gates,
+		_place_sprigs,
+		_place_loose_snow,
+		_place_netting,
+		_place_start_house,
+		_place_finish_gantry,
+		_place_timing_posts,
+		_place_crowd.bind(track.finish_progress - 60.0, track.finish_progress + 30.0, 500),
+		_place_crowd.bind(track.start_progress - 10.0, track.start_progress + 25.0, 90),
+		_place_crowd.bind(mid - 20.0, mid + 20.0, 140),
+		_build_backdrop]
 	if track.data.floodlights:
-		_place_floodlights()
+		steps.append(_place_floodlights)
 	if track.data.frozen_lake_finish:
-		_place_frozen_lake()
+		steps.append(_place_frozen_lake)
+	for i in steps.size():
+		steps[i].call()
+		if report.is_valid():
+			report.call(lerpf(0.55, 0.95, float(i + 1) / steps.size()))
+		await get_tree().process_frame
 
 
 # --- Hazards ---------------------------------------------------------------

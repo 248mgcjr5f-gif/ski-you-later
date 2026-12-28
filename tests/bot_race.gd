@@ -7,7 +7,7 @@ extends Node
 ## watch=1 also shows the rival before the player. care=0..1 is how close to
 ## the limit the bot skis. count=1 prints the number of gates and the drop. keys=1 steers with late on/off key presses.
 
-var _args := {"track": "0", "mode": "finish", "difficulty": "1", "shot": "", "shot_at": "20", "cap": "240", "skip": "0", "watch": "0", "care": "0.85", "keys": "0"}
+var _args := {"track": "0", "mode": "finish", "difficulty": "1", "shot": "", "shot_at": "20", "cap": "240", "skip": "0", "watch": "0", "play": "0", "round": "1", "care": "0.85", "keys": "0"}
 var _race: Race
 var _top_speed := 0.0
 var _airborne := 0.0
@@ -26,15 +26,24 @@ func _ready() -> void:
 		var kv := a.split("=")
 		if kv.size() == 2:
 			_args[kv[0]] = kv[1]
+	Game.use_save("user://bot.cfg", _args.get("keep", "0") == "0")
 	Game.track_index = int(_args.track)
 	Game.difficulty = int(_args.difficulty) as Game.Difficulty
 	if _args.shot != "":
 		# Few drawn frames, many physics ticks each: use with --fixed-fps 4.
 		Engine.max_physics_steps_per_frame = 60
-	Game.field_seed = int(_args.get("seed", "1"))
-	Game.watch_first = _args.watch == "1"
+	# play=0 single race, 1 time trial, 2 competition. round= starts at a later one.
+	Game.session = Session.create(int(_args.play) as Session.Mode)
+	Game.session.field_seed = int(_args.get("seed", "1"))
+	Game.session.round_index = 0 if _args.watch == "1" else int(_args.round)
 	_race = load(Game.RACE_SCENE).instantiate()
 	add_child(_race)
+	set_physics_process(false)
+	await _race.built
+	if _args.has("count"):
+		_print_facts()
+		return
+	set_physics_process(true)
 	_race.player.stumbled.connect(func(why: String) -> void:
 		_stumbles += 1
 		print("  stumble at %.0f m: %s" % [_progress(), why]))
@@ -96,9 +105,6 @@ func _physics_process(delta: float) -> void:
 			var gate := t.course.gates[3]
 			if s > gate.s - 90.0 and s < gate.s + 5.0:
 				lane = gate.inner - gate.side * 2.5
-	if _args.has("count"):
-		print("GATES %s %d length %d drop %d" % [t.data.display_name, t.course.gates.size(), t.data.length, t.point_at(t.start_progress).y - t.point_at(t.finish_progress).y])
-		get_tree().quit()
 	var aim := t.point_at(s + look, lane) - p.global_position
 	var error := angle_difference(atan2(-p.velocity.x, -p.velocity.z) if p.speed > 4.0 else p.rotation.y, atan2(-aim.x, -aim.z))
 	var full := p.edge_force * SkiPhysics.bite_of(t.data.grip)
@@ -132,3 +138,18 @@ func _report(entries: Array[RaceEntry]) -> void:
 	await get_tree().process_frame
 	if _args.shot == "":
 		get_tree().quit()
+
+
+## The numbers that data/tracks/*.tres keeps for the menu, and a course record:
+## the best of eight clean runs by a skier of skill 0.8.
+func _print_facts() -> void:
+	var t := _race.track
+	print("GATES %s %d length %d drop %d" % [t.data.display_name, t.course.gates.size(), t.data.length, t.point_at(t.start_progress).y - t.point_at(t.finish_progress).y])
+	var best: RaceEntry
+	for i in 8:
+		var e := RaceEntry.create("", "", "", 0)
+		CpuRun.new().simulate(t, e, 0.8, i)
+		if e.status == RaceEntry.Status.FINISHED and (best == null or e.time < best.time):
+			best = e
+	print("RECORD %d %.2f %s" % [Game.track_index, best.time, best.splits])
+	get_tree().quit()

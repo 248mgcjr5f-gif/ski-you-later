@@ -1,0 +1,62 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://ui/ceremony.gd" id="20"]
+[ext_resource type="Script" path="res://track/track.gd" id="2"]
+[ext_resource type="Script" path="res://track/track_mood.gd" id="3"]
+
+[sub_resource type="Gradient" id="fade"]
+colors = PackedColorArray(1, 1, 1, 1, 1, 1, 1, 0)
+
+[sub_resource type="GradientTexture2D" id="dot"]
+gradient = SubResource("fade")
+width = 64
+height = 64
+fill = 1
+fill_from = Vector2(0.5, 0.5)
+fill_to = Vector2(0.5, 0)
+
+[sub_resource type="StandardMaterial3D" id="flake"]
+transparency = 1
+shading_mode = 0
+billboard_mode = 3
+albedo_texture = SubResource("dot")
+albedo_color = Color(1, 1, 1, 0.8)
+
+[sub_resource type="QuadMesh" id="quad"]
+material = SubResource("flake")
+size = Vector2(0.045, 0.045)
+
+[sub_resource type="ParticleProcessMaterial" id="snow"]
+emission_shape = 3
+emission_box_extents = Vector3(22, 9, 22)
+direction = Vector3(0.2, -1, 0)
+spread = 12.0
+initial_velocity_min = 1.5
+initial_velocity_max = 3.0
+gravity = Vector3(0, 0, 0)
+turbulence_enabled = true
+turbulence_noise_strength = 0.6
+
+[node name="Ceremony" type="Node3D"]
+script = ExtResource("20")
+
+[node name="Mood" type="Node3D" parent="."]
+script = ExtResource("3")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="Mood"]
+
+[node name="Sun" type="DirectionalLight3D" parent="Mood"]
+
+[node name="Snowfall" type="GPUParticles3D" parent="Mood"]
+emitting = false
+amount = 6000
+lifetime = 4.0
+preprocess = 4.0
+visibility_aabb = AABB(-40, -30, -40, 80, 60, 80)
+process_material = SubResource("snow")
+draw_pass_1 = SubResource("quad")
+layers = 524288
+
+[node name="Track" type="Node3D" parent="."]
+script = ExtResource("2")
+

@@ -39,6 +39,11 @@ enum TreeStyle { NONE, CONIFER, BIRCH }
 ## count=1 to print the new numbers.
 @export var gate_count := 0
 @export var drop := 0                   ## Metres of height from start to finish.
+@export var record_time := 0.0          ## The course record until somebody beats it.
+@export var record_splits := PackedFloat32Array()
+@export var record_name := ""
+@export var record_code := ""
+@export var photo: Texture2D            ## Menu and loading screen. Made by tools/postcards.tscn.
 
 @export_group("Obstacles")
 @export var tree_style := TreeStyle.CONIFER

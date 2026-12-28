@@ -3,6 +3,7 @@
 [ext_resource type="Script" path="res://data/track_data.gd" id="1"]
 [ext_resource type="Texture2D" path="res://assets/sky/05_ash.jpg" id="sky"]
 [ext_resource type="Texture2D" path="res://assets/sky/05_ash_light.hdr" id="light"]
+[ext_resource type="Texture2D" path="res://ui/art/ash.jpg" id="photo"]
 
 [resource]
 script = ExtResource("1")
@@ -48,3 +49,8 @@ sky_texture = ExtResource("sky")
 sky_light = ExtResource("light")
 sky_sun_deg = 212.0
 sky_energy = 1.4
+photo = ExtResource("photo")
+record_name = "Gudrun Alvarsson"
+record_code = "ISL"
+record_time = 94.02
+record_splits = PackedFloat32Array(18.73, 37.53, 55.23, 76.14)

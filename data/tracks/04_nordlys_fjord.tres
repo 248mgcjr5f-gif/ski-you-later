@@ -3,6 +3,7 @@
 [ext_resource type="Script" path="res://data/track_data.gd" id="1"]
 [ext_resource type="Texture2D" path="res://assets/sky/04_nordlys.jpg" id="sky"]
 [ext_resource type="Texture2D" path="res://assets/sky/04_nordlys_light.hdr" id="light"]
+[ext_resource type="Texture2D" path="res://ui/art/nordlys.jpg" id="photo"]
 
 [resource]
 script = ExtResource("1")
@@ -47,3 +48,8 @@ spindrift = 0.3
 sky_texture = ExtResource("sky")
 sky_light = ExtResource("light")
 sky_sun_deg = 215.0
+photo = ExtResource("photo")
+record_name = "Eirik Solbakk"
+record_code = "NOR"
+record_time = 83.75
+record_splits = PackedFloat32Array(16.54, 33.64, 49.94, 67.26)

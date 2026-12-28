@@ -3,6 +3,7 @@
 [ext_resource type="Script" path="res://data/track_data.gd" id="1"]
 [ext_resource type="Texture2D" path="res://assets/sky/01_larkspur.jpg" id="sky"]
 [ext_resource type="Texture2D" path="res://assets/sky/01_larkspur_light.hdr" id="light"]
+[ext_resource type="Texture2D" path="res://ui/art/larkspur.jpg" id="photo"]
 
 [resource]
 script = ExtResource("1")
@@ -40,3 +41,8 @@ sky_light = ExtResource("light")
 sky_sun_deg = 214.0
 ambient_energy = 0.34
 sun_energy = 1.85
+photo = ExtResource("photo")
+record_name = "Matthias Hohenau"
+record_code = "AUT"
+record_time = 60.27
+record_splits = PackedFloat32Array(13.53, 25.74, 36.93, 48.50)

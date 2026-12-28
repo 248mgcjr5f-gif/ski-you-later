@@ -30,8 +30,8 @@ func _ready() -> void:
 		for key in _keys():
 			set(key, file.get_value("settings", key, get(key)))
 	apply()
+	Look.install(24 if web else 22)
 	if web:
-		ThemeDB.get_default_theme().default_font_size = 24
 		get_window().size_changed.connect(_fit_browser)
 		_fit_browser()
 

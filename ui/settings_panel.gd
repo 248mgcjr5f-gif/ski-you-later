@@ -36,7 +36,9 @@ func _row(text: String, control: Control) -> void:
 	var row := HBoxContainer.new()
 	var label := Label.new()
 	label.text = text
-	label.custom_minimum_size.x = 170
+	label.custom_minimum_size = Vector2(170, 40)
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	control.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	control.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	control.custom_minimum_size.x = 220
 	row.add_child(label)

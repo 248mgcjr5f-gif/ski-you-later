@@ -5,6 +5,8 @@ config_version=5
 config/name="Fly to the Ski"
 run/main_scene="res://ui/main_menu.tscn"
 config/features=PackedStringArray("4.8", "Forward Plus")
+boot_splash/bg_color=Color(0.039, 0.086, 0.149, 1)
+boot_splash/show_image=false
 
 [audio]
 

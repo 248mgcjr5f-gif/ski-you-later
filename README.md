@@ -15,7 +15,31 @@ Space or A/Cross jump (also skips the other skiers' runs), R restart, Esc pause 
 - Both skis pass between the two poles of every gate. A missed gate ends the run
   on Normal and Hard and costs 3 seconds on Easy.
 - Hitting the net, a rock or a tree at speed ends the run. Brushing it costs time.
-- R starts again against the same rivals with the same times.
+- R starts a new try in the time trial. The other modes have no restart.
+
+## Modes
+
+| Mode | What happens |
+| --- | --- |
+| Single race | One course, three runs. Everybody's best time counts. |
+| Time trial | Alone against the course record, as often as you like. |
+| Competition | All seven courses, one run each. Points 100, 80, 60, 50, 45, 40, 36, 32, 29, 26, 24, 22. Out = 0 points. The first three get a cup. |
+
+`race/session.gd` holds these rules and all standings. The course record starts
+as an invented time (`record_*` in `data/tracks`). A faster time by you or a
+rival, in any mode, replaces it. A competition is saved after every race, so
+you can leave and continue later. Leaving during a race means skiing that race
+again. Records, cups and the competition are in `user://fly_to_the_ski.cfg`.
+
+## Menus
+
+`ui/look.gd` holds the colours, type and shapes of every screen. The pictures in
+`ui/art` are taken in the game itself. After changing a course, make new ones:
+
+    godot --path . --resolution 1600x900 --fixed-fps 20 res://tools/postcards.tscn -- out=/tmp only=mesa
+
+`tests/menu_tour.tscn` saves a picture of every page. `tests/flow.tscn` plays all
+three modes by pressing the real buttons (run it headless, `--fixed-fps 60`).
 
 ## How the skiing works
 

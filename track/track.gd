@@ -27,7 +27,9 @@ var _base := PackedFloat32Array()  # Centreline height per metre of d.
 var _tilt := PackedFloat32Array()  # Sideways tilt per metre of d.
 
 
-func build(track_data: TrackData) -> void:
+## Works in steps with a drawn frame after each, so a loading screen can move.
+## report: func(share: float), called with 0..1.
+func build(track_data: TrackData, report := Callable()) -> void:
 	data = track_data
 	_noise.seed = data.terrain_seed
 	_noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
@@ -36,11 +38,11 @@ func build(track_data: TrackData) -> void:
 	_build_profile()
 	_build_curve()
 	course.build(self)
-	_build_terrain()
+	await _build_terrain(report)
 	props = TrackProps.new()
 	props.name = "Props"
 	add_child(props)
-	props.build(self)
+	await props.build(self, report)
 	landmarks = Landmarks.new()
 	landmarks.name = "Landmarks"
 	add_child(landmarks)
@@ -198,7 +200,7 @@ func _on_center(d: float) -> Vector3:
 	return Vector3(center_x(d), _profile(d), -d)
 
 
-func _build_terrain() -> void:
+func _build_terrain(report: Callable) -> void:
 	var columns := _columns()
 	var rows := int((START_PAD + data.length + RUNOUT) / ROW_STEP)
 	var material := snow_material(data)
@@ -213,6 +215,9 @@ func _build_terrain() -> void:
 		var last := mini(row + CHUNK_ROWS, rows)
 		_build_chunk(row, last, columns, material)
 		row = last
+		if report.is_valid():
+			report.call(0.55 * row / rows)
+		await get_tree().process_frame
 
 
 ## Distances of the blue lines across the piste: three before every jump and
