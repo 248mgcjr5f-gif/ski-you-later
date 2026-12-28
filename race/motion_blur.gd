@@ -5,6 +5,8 @@ extends ColorRect
 ## Seconds the shutter stays open with the "Speed blur" setting at 1. A film
 ## camera uses 0.02; games need more, because the screen is smaller.
 const SHUTTER := 0.06
+## Share of the blur from turning the view. Full blur hides the next gate in a turn.
+const TURN_SHARE := 0.3
 const CUT := 6.0          ## Metres in one frame that mean a new camera position.
 
 var _last := Transform3D()
@@ -46,7 +48,7 @@ func update(track: Track, subject: Node3D, rush: float, delta: float) -> void:
 	m.set_shader_parameter(&"samples", 8 if Settings.quality == Settings.Quality.LOW else 14)
 	m.set_shader_parameter(&"focal", Vector2(tall * size.y / maxf(size.x, 1.0), tall))
 	m.set_shader_parameter(&"camera_move", to_view * _move)
-	m.set_shader_parameter(&"camera_turn", to_view * _turn)
+	m.set_shader_parameter(&"camera_turn", to_view * _turn * (TURN_SHARE if camera is ChaseCamera else 1.0))
 	m.set_shader_parameter(&"ground_point", to_view * (at - now.origin))
 	m.set_shader_parameter(&"ground_normal", to_view * right.cross(downhill).normalized())
 	m.set_shader_parameter(&"to_right", to_view * right)
