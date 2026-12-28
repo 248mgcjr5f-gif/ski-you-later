@@ -63,7 +63,7 @@ void fragment() {
 
 	vec2 a = project(feet);
 	vec2 b = project(head);
-	float radius = 0.64 / max(-feet.z, 0.5) * focal.y * 0.5;
+	float radius = 0.7 / max(-feet.z, 0.5) * focal.y * 0.5;
 	path *= off_skier(uv, a, b, radius, aspect);
 
 	vec3 col = textureLod(screen, uv, 0.0).rgb;

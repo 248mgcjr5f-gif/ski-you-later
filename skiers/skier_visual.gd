@@ -73,6 +73,11 @@ func pose(lean: float, tuck: float, crouch := 0.0, poling := 0.0) -> void:
 		_skeleton.set_bone_pose(i, _pose[i])
 
 
+## Relative to the feet. The motion blur keeps the body in between sharp.
+func head_position() -> Vector3:
+	return basis * _pose[3].origin
+
+
 func tumble(delta: float, speed: float) -> void:
 	rotation.x -= delta * clampf(speed * 0.8, 0.0, 10.0)
 	rotation.z += delta * clampf(speed * 0.35, 0.0, 4.0)

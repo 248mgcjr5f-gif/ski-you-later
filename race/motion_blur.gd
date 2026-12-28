@@ -15,7 +15,8 @@ var _move := Vector3.ZERO
 var _turn := Vector3.ZERO
 
 
-## Call after the cameras have moved. subject: the skier who stays sharp.
+## Call after the cameras have moved. subject: the skier who stays sharp,
+## a PlayerSkier or a CpuSkier.
 func update(track: Track, subject: Node3D, rush: float, delta: float) -> void:
 	var camera := get_viewport().get_camera_3d()
 	visible = Settings.motion_blur > 0.01 and camera != null
@@ -34,6 +35,7 @@ func update(track: Track, subject: Node3D, rush: float, delta: float) -> void:
 	_last = now
 	_last_camera = camera
 
+	var head: Vector3 = subject.global_basis * (subject.get(&"visual") as SkierVisual).head_position() + subject.get_global_transform_interpolated().origin
 	var to_view := now.basis.inverse()
 	var at := subject.get_global_transform_interpolated().origin
 	var s := track.progress_of(at)
@@ -54,4 +56,4 @@ func update(track: Track, subject: Node3D, rush: float, delta: float) -> void:
 	m.set_shader_parameter(&"to_right", to_view * right)
 	m.set_shader_parameter(&"walls", Vector2(maxf(reach + lane, 4.0), maxf(reach - lane, 4.0)))
 	m.set_shader_parameter(&"feet", to_view * (at - now.origin + Vector3.UP * 0.1))
-	m.set_shader_parameter(&"head", to_view * (at - now.origin + Vector3.UP * 1.35))
+	m.set_shader_parameter(&"head", to_view * (head - now.origin))
