@@ -36,7 +36,7 @@ func _process(delta: float) -> void:
 	var v := clampf(_skier.speed / 34.0, 0.0, 1.0)
 	var contact := 1.0 if _skier.is_on_floor() else 0.0
 	var soft := 0.75 if _skier.off_piste else 1.0
-	var edge := contact * clampf(_skier.side_slip / 6.0, 0.0, 1.0)
+	var edge := contact * clampf(_skier.side_slip / 5.0 + _skier.strain * v * 0.45, 0.0, 1.0)
 	_blend(_glide, contact * sqrt(v) * 0.8, lerpf(0.78, 1.3, v) * soft, delta, 14.0)
 	_blend(_carve, edge * (1.0 - _ice), lerpf(0.85, 1.12, v) * soft, delta, 18.0)
 	_blend(_scrape, edge * _ice, lerpf(0.9, 1.15, v), delta, 18.0)

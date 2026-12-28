@@ -1,9 +1,43 @@
 # Fly to the Ski
 
+A downhill against the clock. Skiers start one at a time from the hut, and the
+gap to the leader shows at four intermediate times.
+
 Open this folder in Godot 4.8-stable and press F5.
 
 Controls: A/D or left stick steer, W or right trigger tuck and push, S or left trigger brake,
-Space or A/Cross jump, R restart, Esc pause and settings.
+Space or A/Cross jump (also skips the other skiers' runs), R restart, Esc pause and settings.
+
+## Rules
+
+- Twelve starters, you wear bib 8. You see the end of the run before yours, ski,
+  and then see the finishes of those after you.
+- Both skis pass between the two poles of every gate. A missed gate ends the run
+  on Normal and Hard and costs 3 seconds on Easy.
+- Hitting the net, a rock or a tree at speed ends the run. Brushing it costs time.
+- R starts again against the same rivals with the same times.
+
+## How the skiing works
+
+A turn needs edge, and edge takes about half a second to build, so start turns
+before the gate. The snow can only hold so much: the grip bar shows how much is
+used, and past the white line the skis skid, which costs speed and runs wide.
+Standing up holds about half as much again as a full tuck. All numbers are in
+`skiers/ski_physics.gd` and the "Edging" group of `skiers/player_skier.gd`.
+
+## Setting a course
+
+`track/course.gd` places the gates, works out the fast line and draws the blue
+lines from the settings in `data/tracks/*.tres`:
+
+| Setting | Effect |
+|---|---|
+| `gate_spacing`, `gate_offset`, `gate_width` | Rhythm, how far you swing out, how narrow the opening is |
+| `slope_deg`, `grip` | Speed, and how much of it the snow lets you turn |
+| `sections` | Named passages with their own slope, swing, side tilt and gate spacing |
+
+Rivals obey the same limits. `race/cpu_run.gd` works out each run in advance and
+`autoload/game.gd` sets their skill for each difficulty.
 
 Skies, snow, rock and fir trees come from photographs and scans; sounds are
 AI-generated. Sources and licences are in `CREDITS.md`. The racers are sculpted
@@ -17,7 +51,8 @@ HDR, for lighting) and `sky_sun_deg` (where the sun is in the photo).
 
     godot --headless --fixed-fps 60 --path . res://tests/bot_race.tscn -- track=0 mode=finish difficulty=1
 
-`mode` can be `finish`, `crash`, `graze`, `jump` or `wander`. Add `trace=15` to print the player's state every 15 ticks.
+`mode` can be `finish`, `miss`, `net` or `wander`. `care=9` never brakes for a turn, `keys=1`
+steers like a person on a keyboard. After changing a track, check that `care=0.85` finishes. Add `trace=15` to print the player's state every 15 ticks.
 
 Close-ups of the racer: `godot --path . res://tests/racer_view.tscn -- out=/tmp/racer`
 

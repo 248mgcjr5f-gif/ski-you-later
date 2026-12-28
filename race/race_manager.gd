@@ -1,42 +1,55 @@
 class_name RaceManager
 extends Node
-## Owns the race state, the clock and the standings. Knows nothing about UI:
-## it only emits signals, which race.gd connects to the HUD, audio and camera.
+## Runs one downhill: rivals go one at a time in bib order, then the player,
+## then everyone who starts later. Owns the clock and the results. Knows
+## nothing about UI: it only emits signals, which race.gd connects.
 
+signal on_air(run: CpuRun)                 ## A rival is being shown.
 signal countdown_tick(seconds_left: int)   ## 3, 2, 1, then 0 for GO.
 signal race_started
-signal standings_changed(entries: Array[RaceEntry])
-signal player_finished(entry: RaceEntry)
+## gap: seconds behind the leader here, negative = ahead, NAN = nobody yet.
+signal split_passed(entry: RaceEntry, index: int, gap: float, rank: int)
+signal finished(entry: RaceEntry, gap: float, rank: int)
 signal player_out(entry: RaceEntry)
+signal gate_missed(index: int, penalty: float)
+signal gate_touched(index: int)
 signal off_course_warning(seconds_left: float)  ## Negative = back on course.
-signal player_reset
 signal results_ready(entries: Array[RaceEntry])
 
-enum State { SETUP, COUNTDOWN, RACING, PLAYER_DONE, RESULTS }
+enum State { SETUP, BEFORE, COUNTDOWN, RUN, RUN_DONE, AFTER, RESULTS }
 
 const OFF_COURSE_MARGIN := 22.0   ## Metres beyond the piste edge.
 const OFF_COURSE_LIMIT := 4.0     ## Seconds before the run is over.
-const STUCK_SPEED := 1.5
-const STUCK_LIMIT := 3.0          ## Seconds stopped before a reset to the piste.
-const RESULTS_DELAY := 3.0
-const STANDINGS_INTERVAL := 0.2
-const MAX_RACE_TIME := 300.0
+const STUCK_SPEED := 1.0
+const STUCK_LIMIT := 5.0          ## Seconds stopped before the run is over.
+const PAUSE_AFTER_RUN := 4.0
+const SHOW_BEFORE := 16.0         ## Seconds of the previous skier's run to show.
+const SHOW_AFTER := 9.0           ## Seconds of each later skier's run to show.
+const LINGER := 2.6               ## Seconds to leave a finished rival on screen.
+const MAX_RUN_TIME := 240.0
+const TOUCH := 0.45               ## Metres from a pole that count as hitting it.
 
 var state := State.SETUP
 var clock := 0.0
 var entries: Array[RaceEntry] = []
 var player_entry: RaceEntry
+var next_gate := 0
+var shown: CpuSkier               ## The rival on screen, or null.
 
 var _track: Track
 var _player: PlayerSkier
-var _cpus: Array[CpuSkier] = []
-var _catch_up := 0.0
+var _runs: Array[CpuRun] = []     ## In bib order.
+var _gate_penalty := 0.0          ## Seconds per missed gate. 0 = you are out.
 var _countdown := 0.0
 var _last_tick := 99
 var _off_course := 0.0
 var _stuck := 0.0
-var _done_timer := 0.0
-var _standings_timer := 0.0
+var _timer := 0.0
+var _before := Vector3.ZERO
+var _queue: Array[CpuRun] = []
+var _shown_splits := 0
+var _shown_done := false
+var _make_skier: Callable
 
 
 func _ready() -> void:
@@ -44,37 +57,160 @@ func _ready() -> void:
 	process_physics_priority = 10
 
 
-func begin(track: Track, player: PlayerSkier, cpus: Array[CpuSkier], entry: RaceEntry, catch_up: float) -> void:
+## make_skier: func(run: CpuRun) -> CpuSkier, so this node needs no scenes.
+func begin(track: Track, player: PlayerSkier, entry: RaceEntry, runs: Array[CpuRun], gate_penalty: float, make_skier: Callable, watch: bool) -> void:
 	_track = track
 	_player = player
-	_cpus = cpus
-	_catch_up = catch_up
+	_runs = runs
+	_gate_penalty = gate_penalty
+	_make_skier = make_skier
 	player_entry = entry
 	entries = [entry]
-	for c in cpus:
-		entries.append(c.entry)
+	for run in runs:
+		entries.append(run.entry)
 	_player.crashed.connect(_on_player_crashed)
-	_countdown = 3.999
-	state = State.COUNTDOWN
+	var last_before: CpuRun
+	for run in runs:
+		if run.entry.bib < entry.bib:
+			last_before = run
+	if watch and last_before:
+		state = State.BEFORE
+		_queue = [last_before]
+		_show_next(SHOW_BEFORE)
+	else:
+		_start_countdown()
+
+
+## Stop watching and go on.
+func skip() -> void:
+	match state:
+		State.BEFORE:
+			_clear_shown()
+			_start_countdown()
+		State.RUN_DONE, State.AFTER:
+			_clear_shown()
+			_show_results()
+
+
+## Everyone whose run is over, best first. The rival on screen is not in it yet.
+func standings() -> Array[RaceEntry]:
+	var done: Array[RaceEntry] = []
+	for e in entries:
+		if _is_done(e):
+			done.append(e)
+	RaceEntry.sort(done)
+	return done
+
+
+## The fastest finished skier, or null.
+func leader() -> RaceEntry:
+	var done := standings()
+	return done[0] if not done.is_empty() and done[0].status == RaceEntry.Status.FINISHED else null
+
+
+func _is_done(e: RaceEntry) -> bool:
+	if e == player_entry:
+		return e.status == RaceEntry.Status.FINISHED or e.status == RaceEntry.Status.DNF
+	if state == State.RESULTS:
+		return true
+	if shown and e == shown.run.entry:
+		return _shown_done
+	for run in _queue:
+		if run.entry == e:
+			return false
+	# Later starters stay out of the ranking until the player is down.
+	return e.bib < player_entry.bib or state == State.AFTER
 
 
 func _physics_process(delta: float) -> void:
 	match state:
+		State.BEFORE, State.AFTER:
+			_step_shown(delta)
 		State.COUNTDOWN:
 			_tick_countdown(delta)
-		State.RACING:
+		State.RUN:
 			clock += delta
-			_step_cpus(delta, true)
 			_step_player(delta)
-			_keep_apart(delta)
-			_emit_standings(delta)
-		State.PLAYER_DONE:
-			clock += delta
-			_step_cpus(delta, true)
-			_emit_standings(delta)
-			_done_timer -= delta
-			if _done_timer <= 0.0:
-				_finish_remaining()
+		State.RUN_DONE:
+			_timer -= delta
+			if _timer <= 0.0:
+				_queue = []
+				for run in _runs:
+					if run.entry.bib > player_entry.bib:
+						_queue.append(run)
+				state = State.AFTER
+				_show_next(SHOW_AFTER)
+
+
+# --- Watching a rival ------------------------------------------------------
+
+func _show_next(seconds: float) -> void:
+	_clear_shown()
+	if _queue.is_empty():
+		if state == State.BEFORE:
+			_start_countdown()
+		else:
+			_show_results()
+		return
+	var run: CpuRun = _queue.pop_front()
+	shown = _make_skier.call(run)
+	clock = run.clock_before_end(seconds)
+	shown.jump_to(clock)
+	_shown_splits = 0
+	while _shown_splits < run.entry.splits.size() and run.entry.splits[_shown_splits] < clock:
+		_shown_splits += 1
+	_shown_done = false
+	_timer = LINGER
+	on_air.emit(run)
+
+
+func _step_shown(delta: float) -> void:
+	if shown == null:
+		return
+	var entry := shown.run.entry
+	shown.advance(delta)
+	if _shown_done:
+		_timer -= delta
+		if _timer <= 0.0:
+			_show_next(SHOW_AFTER)
+		return
+	clock += delta
+	if _shown_splits < entry.splits.size() and clock >= entry.splits[_shown_splits]:
+		_emit_split(entry, _shown_splits)
+		_shown_splits += 1
+	if entry.status == RaceEntry.Status.FINISHED and clock >= entry.time:
+		clock = entry.time
+		_finish(entry)
+		_shown_done = true
+	elif entry.status == RaceEntry.Status.DNF and clock >= shown.run.length():
+		_shown_done = true
+		finished.emit(entry, NAN, 0)
+
+
+## For tests: carry on from progress s as if everything before it went well.
+func resume_at(s: float) -> void:
+	_before = _player.global_position
+	while next_gate < _track.course.gates.size() and _track.course.gates[next_gate].s <= s:
+		next_gate += 1
+	while player_entry.splits.size() < _track.course.splits.size() and _track.course.splits[player_entry.splits.size()] <= s:
+		player_entry.splits.append(clock)
+
+
+func _clear_shown() -> void:
+	if shown:
+		shown.queue_free()
+		shown = null
+	_shown_done = false
+
+
+# --- The player's run --------------------------------------------------------
+
+func _start_countdown() -> void:
+	clock = 0.0
+	_countdown = 3.999
+	_last_tick = 99
+	state = State.COUNTDOWN
+	on_air.emit(null)
 
 
 func _tick_countdown(delta: float) -> void:
@@ -86,61 +222,63 @@ func _tick_countdown(delta: float) -> void:
 	if _countdown < 1.0:
 		# "GO" is shown on the tick the clock starts, never after it.
 		countdown_tick.emit(0)
-		state = State.RACING
-		clock = 0.0
+		state = State.RUN
+		player_entry.status = RaceEntry.Status.RACING
+		_before = _player.global_position
 		_player.start_racing()
 		race_started.emit()
 
 
 func _step_player(delta: float) -> void:
 	var s := _track.progress_of(_player.global_position)
-	player_entry.speed = _player.speed
-	if s >= _track.finish_progress and player_entry.status == RaceEntry.Status.RACING:
-		player_entry.progress = s
-		_mark_finished(player_entry, s, _player.speed)
-		_player.coast()
-		_end_player_race()
-		player_finished.emit(player_entry)
+	var last := _track.progress_of(_before)
+	_check_gates(last, s)
+	_before = _player.global_position
+	if state != State.RUN:
 		return
-	player_entry.progress = s
+	var course := _track.course
+	var i := player_entry.splits.size()
+	if i < course.splits.size() and s >= course.splits[i]:
+		player_entry.splits.append(clock - _overshoot(s, course.splits[i]) + player_entry.penalty)
+		_emit_split(player_entry, i)
+	if s >= _track.finish_progress:
+		player_entry.time = clock - _overshoot(s, _track.finish_progress) + player_entry.penalty
+		player_entry.status = RaceEntry.Status.FINISHED
+		_player.coast()
+		_end_run()
+		_finish(player_entry)
+		return
 	_check_off_course(delta, s)
-	_check_stuck(delta, s)
-	if clock >= MAX_RACE_TIME:
+	_stuck = _stuck + delta if _player.speed < STUCK_SPEED and clock > 5.0 else 0.0
+	if _stuck >= STUCK_LIMIT:
+		_player.force_out("Stopped on the course")
+	elif clock >= MAX_RUN_TIME:
 		_player.force_out("Time limit")
 
 
-func _step_cpus(delta: float, near_player: bool) -> void:
-	var ps := player_entry.progress if near_player else NAN
-	var pl := _track.lane_of(_player.global_position, ps) if near_player else NAN
-	for c in _cpus:
-		# Catch-up only trims drag a few percent and is off on Hard.
-		var gap := clampf((player_entry.progress - c.progress) / 150.0, -1.0, 1.0)
-		c.pace = 1.0 + _catch_up * gap if state == State.RACING else 1.0
-		c.simulate(delta, _cpus, ps, pl)
-		if c.entry.status == RaceEntry.Status.RACING:
-			c.entry.progress = c.progress
-			c.entry.speed = c.speed
-			if c.progress >= _track.finish_progress:
-				_mark_finished(c.entry, c.progress, c.speed)
+## Seconds of this tick spent beyond a line, so times do not snap to ticks.
+func _overshoot(s: float, mark: float) -> float:
+	return (s - mark) / maxf(_player.speed, 1.0)
 
 
-## Side by side is fine, inside each other is not: both drift apart.
-func _keep_apart(delta: float) -> void:
-	var lane := _track.lane_of(_player.global_position, player_entry.progress)
-	for c in _cpus:
-		var gap := c.lane - lane
-		if absf(c.progress - player_entry.progress) < 1.7 and absf(gap) < 0.95:
-			var side := 1.0 if gap >= 0.0 else -1.0
-			c.lane += side * 2.5 * delta
-			_player.shove(-side * 5.0 * delta)
-
-
-## Subtract the part of the tick spent beyond the line, so two skiers who
-## cross in the same tick still get different, correct times.
-func _mark_finished(e: RaceEntry, s: float, speed: float) -> void:
-	var overshoot := (s - _track.finish_progress) / maxf(speed, 1.0)
-	e.status = RaceEntry.Status.FINISHED
-	e.time = clock - overshoot
+## Both skis must pass between the two poles of every gate.
+func _check_gates(last: float, s: float) -> void:
+	var gates := _track.course.gates
+	while next_gate < gates.size() and s >= gates[next_gate].s:
+		var gate := gates[next_gate]
+		var t := clampf(inverse_lerp(last, s, gate.s), 0.0, 1.0) if s > last else 1.0
+		var lane := _track.lane_of(_before.lerp(_player.global_position, t), gate.s)
+		var index := next_gate
+		next_gate += 1
+		if lane < gate.left - 0.1 or lane > gate.right + 0.1:
+			gate_missed.emit(index, _gate_penalty)
+			if _gate_penalty <= 0.0:
+				_player.force_out("Missed gate %d" % (index + 1))
+				return
+			player_entry.penalty += _gate_penalty
+		elif minf(absf(lane - gate.left), absf(lane - gate.right)) < TOUCH:
+			_player.clip_gate()
+			gate_touched.emit(index)
 
 
 func _check_off_course(delta: float, s: float) -> void:
@@ -155,51 +293,49 @@ func _check_off_course(delta: float, s: float) -> void:
 		off_course_warning.emit(-1.0)
 
 
-## Stopped against a tree or in deep snow is not a crash. Put the skier back
-## on a clear bit of piste; the lost seconds are the penalty.
-func _check_stuck(delta: float, s: float) -> void:
-	_stuck = _stuck + delta if _player.speed < STUCK_SPEED and clock > 5.0 else 0.0
-	if _stuck >= STUCK_LIMIT and state == State.RACING:
-		_stuck = 0.0
-		_player.place(_track, s, _track.clear_lane(s))
-		player_reset.emit()
-
-
 func _on_player_crashed(reason: String) -> void:
-	if state != State.RACING:
+	if state != State.RUN:
 		return
 	player_entry.status = RaceEntry.Status.DNF
 	player_entry.note = reason
-	_end_player_race()
+	_end_run()
 	player_out.emit(player_entry)
 
 
-func _end_player_race() -> void:
-	state = State.PLAYER_DONE
-	_done_timer = RESULTS_DELAY
+func _end_run() -> void:
+	state = State.RUN_DONE
+	_timer = PAUSE_AFTER_RUN
 
 
-## Run the CPU skiers to the line without waiting for real time to pass.
-func _finish_remaining() -> void:
-	for c in _cpus:
-		c.leave_tracks = false
-	const STEP := 1.0 / 60.0
-	while clock < MAX_RACE_TIME and _cpus.any(
-			func(c: CpuSkier) -> bool: return c.entry.status == RaceEntry.Status.RACING):
-		clock += STEP
-		_step_cpus(STEP, false)
-	for c in _cpus:
-		if c.entry.status == RaceEntry.Status.RACING:
-			c.entry.status = RaceEntry.Status.DNF
-			c.entry.note = "Time limit"
+# --- Comparing times ---------------------------------------------------------
+
+func _emit_split(entry: RaceEntry, index: int) -> void:
+	var mine := entry.splits[index]
+	var best := INF
+	var rank := 1
+	for e in standings():
+		if e != entry and e.splits.size() > index:
+			if e.splits[index] < mine:
+				rank += 1
+	# The gap is to whoever leads the race, not to the best split.
+	var first := leader()
+	if first and first != entry:
+		best = first.splits[index]
+	split_passed.emit(entry, index, mine - best if best < INF else NAN, rank)
+
+
+func _finish(entry: RaceEntry) -> void:
+	var best := INF
+	var rank := 1
+	for e in standings():
+		if e != entry and e.status == RaceEntry.Status.FINISHED:
+			best = minf(best, e.time)
+			if e.time < entry.time:
+				rank += 1
+	finished.emit(entry, entry.time - best if best < INF else NAN, rank)
+
+
+func _show_results() -> void:
 	state = State.RESULTS
 	RaceEntry.sort(entries)
 	results_ready.emit(entries)
-
-
-func _emit_standings(delta: float) -> void:
-	_standings_timer -= delta
-	if _standings_timer <= 0.0:
-		_standings_timer = STANDINGS_INTERVAL
-		RaceEntry.sort(entries)
-		standings_changed.emit(entries)

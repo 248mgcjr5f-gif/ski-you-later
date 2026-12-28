@@ -1,10 +1,10 @@
-"""Start bib prints (numbers 1 to 8) and the knit pattern of the race suit."""
+"""Start bib prints (numbers 1 to 12) and the knit pattern of the race suit."""
 import os
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 OUTDIR = os.environ.get("OUT", "racer_bake"); os.makedirs(OUTDIR, exist_ok=True)
 F1="/usr/share/fonts/opentype/inter/Inter-BoldItalic.otf"
-W,H=512,512; at=Image.new("RGB",(W*4,H*2),(244,245,247)); 
+W,H=512,512; at=Image.new("RGB",(W*4,H*3),(244,245,247)); 
 def fit(d,msg,box,fill):
     x0,y0,x1,y1=box; s=400
     while True:
@@ -12,7 +12,7 @@ def fit(d,msg,box,fill):
         if r-l<=x1-x0 and b-t<=y1-y0: break
         s-=4
     d.text(((x0+x1)/2-(l+r)/2,(y0+y1)/2-(t+b)/2),msg,font=f,fill=fill)
-for i in range(8):
+for i in range(12):
     c=Image.new("RGB",(W,H),(244,245,247)); d=ImageDraw.Draw(c)
     d.rectangle((0,96,W,166),fill=(18,40,92)); fit(d,"FLY TO THE SKI",(70,110,W-70,152),(255,255,255))
     fit(d,str(i+1),(110,186,W-110,392),(14,16,22))

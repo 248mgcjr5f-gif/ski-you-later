@@ -17,15 +17,14 @@ var data: TrackData
 var curve := Curve3D.new()      ## Centreline, lying on the snow.
 var start_progress := 0.0
 var finish_progress := 0.0
-## Each hazard is {s: progress, lane: metres right of centre, radius: metres}.
-var hazards: Array[Dictionary] = []
-
 var jump_marks := PackedFloat32Array()  ## Progress of each jump lip.
+var course := Course.new()      ## Gates, fast line and split points.
 var props: TrackProps
 var landmarks: Landmarks
 
 var _noise := FastNoiseLite.new()
 var _base := PackedFloat32Array()  # Centreline height per metre of d.
+var _tilt := PackedFloat32Array()  # Sideways tilt per metre of d.
 
 
 func build(track_data: TrackData) -> void:
@@ -36,6 +35,7 @@ func build(track_data: TrackData) -> void:
 	_noise.fractal_octaves = 3
 	_build_profile()
 	_build_curve()
+	course.build(self)
 	_build_terrain()
 	props = TrackProps.new()
 	props.name = "Props"
@@ -74,22 +74,7 @@ func lane_of(world_pos: Vector3, s: float) -> float:
 	return (to_local(world_pos) - curve.sample_baked(s)).dot(right_at(s))
 
 
-## A lane near the centre with no hazard in the next 40 m. Used for resets.
-func clear_lane(s: float) -> float:
-	for lane: float in [0.0, 4.0, -4.0, 7.0, -7.0]:
-		var blocked := hazards.any(func(h: Dictionary) -> bool:
-			return h.s > s - 3.0 and h.s < s + 40.0 and absf(h.lane - lane) < h.radius + 1.5)
-		if not blocked:
-			return lane
-	return 0.0
-
-
-## Sine of the downhill angle. Positive means going down.
-func grade_at(s: float) -> float:
-	return -direction_at(s).y
-
-
-## 1 / turn radius, looking a little ahead. Used by CPU skiers to pick a speed.
+## 1 / turn radius, looking a little ahead. Used to place nets and flags.
 func curvature_at(s: float) -> float:
 	var a := direction_at(s - 12.0)
 	var b := direction_at(s + 12.0)
@@ -113,6 +98,7 @@ func height_at(x: float, z: float) -> float:
 	var flat := smoothstep(data.length + 40.0, data.length - 20.0, d) * smoothstep(-5.0, 25.0, d)
 	var h := _profile(d)
 	h += _noise.get_noise_2d(x * 3.0, z * 3.0) * data.bump_height * flat
+	h += _tilt[clampi(int(d + START_PAD), 0, _tilt.size() - 1)] * clampf(u, -data.half_width - 4.0, data.half_width + 4.0)
 	var e := side - data.half_width
 	if e > 0.0:
 		var bank := data.bank_right if u > 0.0 else data.bank_left
@@ -130,7 +116,35 @@ func center_x(d: float) -> float:
 	var fade := smoothstep(0.0, 120.0, d) * smoothstep(data.length + 60.0, data.length * 0.8, d)
 	for i in data.bend_amplitudes.size():
 		x += data.bend_amplitudes[i] * sin(TAU * d / data.bend_wavelengths[i] + i * 1.7)
-	return x * fade
+	x *= fade
+	for section in data.sections:
+		x += section.get("shift", 0.0) * smoothstep(section.from, section.to, d)
+	return x
+
+
+## A section's value at d, eased in and out so the snow has no steps.
+func _section_value(key: String, normal: float, d: float) -> float:
+	var value := normal
+	for section in data.sections:
+		if section.has(key):
+			var ease_in := smoothstep(section.from - 15.0, section.from + 15.0, d)
+			var ease_out := smoothstep(section.to + 15.0, section.to - 15.0, d)
+			value += (section[key] - normal) * ease_in * ease_out
+	return value
+
+
+## Gate spacing factor at this progress.
+func spacing_at(s: float) -> float:
+	return _section_value("spacing", 1.0, -curve.sample_baked(s).z)
+
+
+## Name of the passage that starts at or before s, or "".
+func section_name_at(s: float) -> String:
+	var d := -curve.sample_baked(s).z
+	for section in data.sections:
+		if d >= section.from and d <= section.to:
+			return section.get("name", "")
+	return ""
 
 
 # --- Construction ----------------------------------------------------------
@@ -138,12 +152,17 @@ func center_x(d: float) -> float:
 func _build_profile() -> void:
 	var count := int(START_PAD + data.length + RUNOUT) + 2
 	_base.resize(count)
+	_tilt.resize(count)
 	var y := 0.0
 	var steep := tan(deg_to_rad(data.slope_deg))
 	for i in count:
 		var d := i - START_PAD
 		var g := steep * (1.0 + data.slope_variation * sin(TAU * d / 380.0))
-		g *= smoothstep(-6.0, 25.0, d) * smoothstep(data.length + 70.0, data.length - 30.0, d)
+		g *= _section_value("slope", 1.0, d)
+		# A short steep ramp out of the start hut, then the hill's own slope.
+		g += 0.30 * smoothstep(1.0, 6.0, d) * smoothstep(30.0, 14.0, d)
+		g *= smoothstep(-1.0, 8.0, d) * smoothstep(data.length + 70.0, data.length - 30.0, d)
+		_tilt[i] = _section_value("tilt", 0.0, d)
 		_base[i] = y
 		y -= g
 
@@ -183,14 +202,29 @@ func _build_terrain() -> void:
 	var columns := _columns()
 	var rows := int((START_PAD + data.length + RUNOUT) / ROW_STEP)
 	var material := snow_material(data)
-	material.set_shader_parameter(&"piste_half_width", data.half_width)
 	material.set_shader_parameter(&"ice", clampf((1.0 - data.grip) * 2.0, 0.0, 1.0))
 	material.set_shader_parameter(&"spindrift", data.spindrift)
+	material.set_shader_parameter(&"blue_lines", 1.0)
+	material.set_shader_parameter(&"cross_lines", _cross_lines())
+	material.set_shader_parameter(&"finish_line", data.length)
+	material.set_shader_parameter(&"start_line", 0.0)
 	var row := 0
 	while row < rows:
 		var last := mini(row + CHUNK_ROWS, rows)
 		_build_chunk(row, last, columns, material)
 		row = last
+
+
+## Distances of the blue lines across the piste: three before every jump and
+## one at each intermediate time.
+func _cross_lines() -> PackedFloat32Array:
+	var marks := PackedFloat32Array()
+	for j in data.jumps:
+		marks.append_array([j - 34.0, j - 17.0, j - 1.0])
+	for s in course.splits:
+		marks.append(-curve.sample_baked(s).z)
+	marks.resize(16)
+	return marks
 
 
 ## Fine columns on the piste, coarse ones on the hillside.
@@ -219,11 +253,17 @@ func _build_chunk(first: int, last: int, columns: PackedFloat32Array, material: 
 	for r in range(first, last + 1):
 		var d := r * ROW_STEP - START_PAD
 		var cx := center_x(d)
+		var progress := progress_of(Vector3(cx, _profile(d), -d))
+		var edges := course.edges_at(progress)
+		var way := direction_at(progress)
+		var straight := Vector2(way.x, way.z).normalized().y * -1.0
 		for u in columns:
 			var x := cx + u
 			var p := Vector3(x, height_at(x, -d), -d)
 			st.set_normal(normal_at(p.x, p.z))
 			st.set_uv(Vector2(u, d))
+			# Metres to the two blue lines, for the snow shader.
+			st.set_uv2(Vector2(u * straight - edges.x, u * straight - edges.y))
 			# Red channel marks the groomed piste for the snow shader.
 			st.set_color(Color(smoothstep(1.5, -0.5, absf(u) - data.half_width), 0, 0))
 			st.add_vertex(p)

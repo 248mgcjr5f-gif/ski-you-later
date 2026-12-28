@@ -23,9 +23,20 @@ enum TreeStyle { NONE, CONIFER, BIRCH }
 @export var bank_right := 9.0
 @export var terrain_seed := 1
 @export var bump_height := 0.12         ## Small bumps on the piste.
+## Named passages, in metres from the start. Every key but from and to is optional:
+## slope   steepness, 1 = the track's normal slope
+## shift   metres the course swings to the right (negative: left)
+## tilt    sideways tilt of the piste, positive = right side higher
+## spacing distance between gates, 1 = gate_spacing
+## name    shown as the skier enters it
+@export var sections: Array[Dictionary] = []
+
+@export_group("Gates")
+@export var gate_spacing := 70.0        ## Metres from one gate to the next.
+@export var gate_offset := 5.0          ## How far each turning pole stands from the middle.
+@export var gate_width := 10.0          ## Opening between the poles.
 
 @export_group("Obstacles")
-@export var piste_hazard_spacing := 0.0 ## 0 = none on the piste.
 @export var tree_style := TreeStyle.CONIFER
 @export var trees_per_100m := 60
 @export var layered_rock := false       ## Bedded cliffs instead of broken rock.

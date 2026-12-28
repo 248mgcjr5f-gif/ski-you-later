@@ -14,10 +14,10 @@ extends Camera3D
 @export var fast_distance := 3.7
 @export var fast_height := 1.5
 @export_group("Start")
-@export var opening_time := 2.7       ## Seconds of the close-up during the countdown.
+@export var opening_time := 1.7       ## Seconds of the close-up during the countdown.
 @export_group("Feel")
 @export var turn_follow := 5.0       ## Higher = camera swings round faster.
-@export var look_ahead := 11.0
+@export var look_ahead := 13.0
 @export var shake_degrees := 0.35
 @export var bank_degrees := 3.5
 
@@ -43,8 +43,11 @@ func _ready() -> void:
 func follow(skier: PlayerSkier) -> void:
 	target = skier
 	_yaw = skier.rotation.y
-	_opening = opening_time
 	_place(1.0)
+
+
+func play_opening() -> void:
+	_opening = opening_time
 
 
 func kick(amount: float) -> void:
@@ -91,18 +94,13 @@ func _place(delta: float) -> void:
 	fov = lerpf(slow_fov, fast_fov, speed_factor) + (10.0 if Settings.narrow else 0.0)
 	if _opening > 0.0:
 		_opening -= delta
-		_open_shot(body.origin, forward, smoothstep(0.0, 1.0, _opening / opening_time))
+		_open_shot(body.origin, forward, _opening / opening_time)
 
 
-## Starts close in front of the racer and swings round to the chase position.
-## amount: 1 = close-up, 0 = normal camera.
+## Television shot of the racer in the gate, looking up from the first metres
+## of the course. Cuts to the chase camera, which looks out through the hut.
 func _open_shot(feet: Vector3, forward: Vector3, amount: float) -> void:
-	var chase := global_transform
-	var arm := chase.origin - feet
-	var angle := deg_to_rad(148.0) * amount
-	var reach := lerpf(Vector2(arm.x, arm.z).length(), 2.3, sqrt(amount))
-	var side := (-forward).rotated(Vector3.UP, angle)
-	global_position = feet + side * reach + Vector3.UP * lerpf(arm.y, 1.25, amount)
+	var from := forward.rotated(Vector3.UP, 0.42 + 0.12 * amount)
+	global_position = feet + from * lerpf(2.7, 3.3, amount) + Vector3.UP * 1.0
 	look_at(feet + Vector3.UP * 0.95)
-	global_basis = chase.basis.slerp(global_basis.orthonormalized(), smoothstep(0.0, 0.35, amount))
-	fov = lerpf(fov, 42.0 + (14.0 if Settings.narrow else 0.0), amount)
+	fov = 40.0 + (14.0 if Settings.narrow else 0.0)

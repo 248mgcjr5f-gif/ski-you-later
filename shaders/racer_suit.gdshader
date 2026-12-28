@@ -17,10 +17,10 @@ void fragment() {
 	vec3 detail = texture(detail_map, UV).rgb;
 	float light = clamp(1.0 - zone.r - zone.g - zone.b, 0.0, 1.0);
 
-	int cell = clamp(number - 1, 0, 7);
+	int cell = clamp(number - 1, 0, 11);
 	vec2 at = clamp(UV2, vec2(0.004), vec2(0.996));
-	vec2 print_uv = (at + vec2(float(cell % 4), float(cell / 4))) * vec2(0.25, 0.5);
-	vec3 bib = textureGrad(bib_prints, print_uv, dFdx(UV2) * vec2(0.25, 0.5), dFdy(UV2) * vec2(0.25, 0.5)).rgb;
+	vec2 print_uv = (at + vec2(float(cell % 4), float(cell / 4))) * vec2(0.25, 1.0 / 3.0);
+	vec3 bib = textureGrad(bib_prints, print_uv, dFdx(UV2) * vec2(0.25, 1.0 / 3.0), dFdy(UV2) * vec2(0.25, 1.0 / 3.0)).rgb;
 
 	vec3 color = team_color * zone.r + dark_color * zone.g + bib * zone.b + vec3(0.86) * light;
 	ALBEDO = color * mix(0.55, 1.0, zone.a);

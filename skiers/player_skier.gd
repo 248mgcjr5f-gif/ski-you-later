@@ -10,12 +10,13 @@ signal jumped
 
 enum Mode { WAITING, RACING, COASTING, CRASHED }
 
-@export_group("Steering")
-@export var turn_rate_slow := 1.9       ## rad/s at walking pace.
-@export var turn_rate_fast := 0.75      ## rad/s at 30 m/s.
-@export var steer_smoothing := 7.0
-@export var edge_grip := 4.5            ## How fast sideways slip dies, per second.
-@export var carve_retention := 0.55     ## Share of slip energy turned into forward speed.
+@export_group("Edging")
+@export var edge_on := 2.1              ## Edge angle gained per second. 1 = full edge.
+@export var edge_off := 4.5             ## Rolling back to flat skis is quicker.
+@export var edge_force := 15.5          ## Sideways m/s² a full edge asks for. Upright that is just past
+                                        ## the limit, in a tuck far past it.
+@export var max_turn_rate := 2.0        ## rad/s, for slow skiing.
+@export var bite := 13.0                ## How fast the path follows the skis, per second.
 @export_group("Air")
 @export var jump_speed := 4.2
 @export var air_turn_rate := 0.5
@@ -32,22 +33,24 @@ var mode := Mode.WAITING
 var crash_speed := 8.0      ## Set from the difficulty by race.gd.
 var speed := 0.0            ## m/s along the ground, for HUD, camera, audio.
 var side_slip := 0.0        ## m/s sideways, for spray and scraping sound.
+var edge := 0.0             ## -1..1, positive = turning left.
+var strain := 0.0           ## Share of the available grip in use. Above 1 the skis skid.
 var tuck := 0.0
 var off_piste := false
+var run_clock := 0.0        ## Seconds since GO.
 var wind := 0.0             ## Current gust in m/s², positive to the right.
 
-var _steer := 0.0
 var _yaw := 0.0
 var _normal := Vector3.UP
 var _air_time := 0.0
 var _ground_time := 0.0
-var _race_time := 0.0
 var _cooldown := 0.0
 var _crouch := 0.0
+var _side_load := 0.0       ## Sideways m/s² right now, positive to the left.
 var _gust := FastNoiseLite.new()
 
 @onready var visual: SkierVisual = $Visual
-@onready var spray: GPUParticles3D = $Spray
+@onready var spray: SkiSpray = $Spray
 @onready var tracks: SkiTracks = $SkiTracks
 
 
@@ -72,6 +75,12 @@ func place(on_track: Track, s: float, lane: float) -> void:
 	reset_physics_interpolation()
 
 
+func face(yaw: float) -> void:
+	_yaw = yaw
+	rotation.y = yaw
+	reset_physics_interpolation()
+
+
 func start_racing() -> void:
 	mode = Mode.RACING
 
@@ -85,14 +94,14 @@ func coast() -> void:
 func _physics_process(delta: float) -> void:
 	match mode:
 		Mode.WAITING:
-			visual.pose(0.0, 0.3)
+			visual.pose(0.0, 0.42)
 		Mode.RACING, Mode.COASTING:
-			_race_time += delta
+			run_clock += delta
 			_ski(delta)
 			tracks.mark(global_position, basis.x, is_on_floor())
 		Mode.CRASHED:
 			_slide_to_rest(delta)
-	spray.amount_ratio = clampf((side_slip * 0.16 + speed * 0.006) if is_on_floor() else 0.0, 0.0, 1.0)
+	spray.throw(_side_load, side_slip, speed, is_on_floor())
 
 
 func _ski(delta: float) -> void:
@@ -100,9 +109,12 @@ func _ski(delta: float) -> void:
 	var steer_input := Input.get_axis(&"steer_right", &"steer_left") if racing else 0.0
 	var braking := Input.get_action_strength(&"brake") if racing else 0.8
 	var tuck_input := Input.get_action_strength(&"tuck") if racing else 0.0
-	_steer = lerpf(_steer, steer_input, 1.0 - exp(-steer_smoothing * delta))
-	# Turning hard or braking breaks the tuck, which is what makes corners cost time.
-	var tuck_target := tuck_input * (1.0 - braking) * (1.0 - 0.6 * absf(_steer))
+	# Skis take time to roll from one edge to the other, so a turn has to be
+	# started before the gate, and holding the key longer gives more edge.
+	var rolling_on := signf(steer_input) == signf(edge) and absf(steer_input) > absf(edge) or absf(edge) < 0.02
+	edge = move_toward(edge, steer_input, (edge_on if rolling_on else edge_off) * delta)
+	# Staying low is faster but leaves less grip. Opening up is the player's call.
+	var tuck_target := tuck_input * (1.0 - braking)
 	tuck = move_toward(tuck, tuck_target, delta * 3.0)
 	_cooldown = maxf(0.0, _cooldown - delta)
 	_crouch = move_toward(_crouch, 0.0, delta * 2.0)
@@ -113,7 +125,10 @@ func _ski(delta: float) -> void:
 		var idle := racing and braking < 0.1 and speed < 4.0
 		_ground_move(delta, braking, tuck_input > 0.5 or idle)
 	else:
-		_yaw += _steer * air_turn_rate * delta
+		_yaw += edge * air_turn_rate * delta
+		_side_load = 0.0
+		side_slip = 0.0
+		strain = 0.0
 		velocity.y -= SkiPhysics.GRAVITY * delta
 		# Air resistance applies in flight too, or hopping would beat skiing.
 		var v := velocity.length()
@@ -135,7 +150,7 @@ func _ski(delta: float) -> void:
 	move_and_slide()
 	if is_on_floor():
 		velocity = before.slide(get_floor_normal())
-	speed = velocity.length() if not grounded else Vector2(velocity.dot(-basis.z), velocity.y).length()
+	speed = velocity.length()
 
 	if racing:
 		_check_hazards(before)
@@ -146,45 +161,67 @@ func _ski(delta: float) -> void:
 		_ground_time += delta
 	else:
 		_ground_time = 0.0
-	visual.pose(_steer * clampf(speed / 25.0, 0.15, 1.0) * 0.65, tuck, _crouch)
+	visual.pose(SkierVisual.lean_for(_side_load), tuck * (1.0 - 0.35 * minf(absf(edge), 1.0)), _crouch)
 
 
 func _ground_move(delta: float, braking: float, pushing: bool) -> void:
 	# Smooth the normal so facets of the terrain mesh are not felt as jolts.
 	_normal = _normal.lerp(get_floor_normal(), 1.0 - exp(-14.0 * delta)).normalized()
-	var turn := lerpf(turn_rate_slow, turn_rate_fast, clampf(speed / 30.0, 0.0, 1.0))
-	_yaw += _steer * turn * delta
-
-	var forward := Vector3(-sin(_yaw), 0.0, -cos(_yaw)).slide(_normal).normalized()
-	var right := forward.cross(_normal)
-	velocity = velocity.slide(_normal)
-	velocity += (Vector3.DOWN * SkiPhysics.GRAVITY).slide(_normal) * delta
-
-	var along := velocity.dot(forward)
-	var side := velocity.dot(right)
-
-	# Edges kill sideways slip. Part of its ENERGY comes back as forward speed;
-	# adding the raw speeds instead would let you accelerate by wiggling.
 	var s := track.progress_of(global_position)
-	var lane := track.lane_of(global_position, s)
-	off_piste = absf(lane) > track.data.half_width + 0.5
-	var grip := edge_grip * track.data.grip
-	var kept := side * exp(-grip * delta)
-	along = signf(along) * sqrt(along * along + (side * side - kept * kept) * carve_retention)
-	side = kept
-	side_slip = absf(side)
+	off_piste = absf(track.lane_of(global_position, s)) > track.data.half_width + 0.5
+	var grip := SkiPhysics.hold(tuck, track.data.grip) * (0.55 if off_piste else 1.0)
 
-	var slow := SkiPhysics.resistance(along, tuck) + braking * SkiPhysics.BRAKE_DECEL
+	var v := velocity.slide(_normal) + (Vector3.DOWN * SkiPhysics.GRAVITY).slide(_normal) * delta
+	var pace := v.length()
+
+	# The skis turn by themselves once they are on edge.
+	var asked := edge * edge_force * SkiPhysics.bite_of(track.data.grip)
+	var skid := _angle_to_skis(v)
+	grip *= SkiPhysics.sliding(skid)
+	var turn := clampf(asked / maxf(pace, 1.0), -max_turn_rate, max_turn_rate)
+	if signf(skid) == signf(turn):
+		turn *= clampf(1.0 - (absf(skid) - 0.35) / 0.4, 0.0, 1.0)
+	_yaw += turn * delta
+	# Flat skis swing back to where the skier is really going.
+	_yaw -= skid * 2.2 * (1.0 - absf(edge)) * delta
+
+	# Then the edges bend the path towards the skis, as hard as the snow allows.
+	# This only turns the velocity, so a clean carve keeps its speed.
+	skid = _angle_to_skis(v)
+	var forward := _ski_direction()
+	if pace < 3.0:
+		v = forward * maxf(v.dot(forward), 0.0)
+		skid = 0.0
+	else:
+		var most := grip / pace * delta
+		var follow := clampf(skid * (1.0 - exp(-bite * delta)), -most, most)
+		v = v.rotated(_normal, follow)
+		skid -= follow
+	_side_load = clampf(turn * pace, -grip, grip)
+	strain = absf(turn * pace) / grip
+	side_slip = pace * absf(sin(skid))
+
+	var slow := SkiPhysics.resistance(pace, tuck) + braking * SkiPhysics.BRAKE_DECEL
+	slow += SkiPhysics.CARVE_COST * minf(absf(_side_load) / SkiPhysics.HOLD_UPRIGHT, 1.0)
+	slow += SkiPhysics.SKID_COST * maxf(absf(sin(skid)) - 0.03, 0.0)
 	if off_piste:
-		slow += 1.5 + along * 0.14  # Deep snow drags harder the faster you go.
-	along = move_toward(along, 0.0, slow * delta)
-	if pushing and along < SkiPhysics.PUSH_MAX_SPEED:
-		along += SkiPhysics.PUSH_ACCEL * delta
-
-	velocity = forward * along + right * side
+		slow += 1.5 + pace * 0.14  # Deep snow drags harder the faster you go.
+	v = v.move_toward(Vector3.ZERO, slow * delta)
+	if pushing and v.length() < SkiPhysics.PUSH_MAX_SPEED:
+		v += forward * SkiPhysics.PUSH_ACCEL * delta
 	if track.data.crosswind > 0.0 and mode == Mode.RACING:
-		wind = wind_at(_race_time)
-		velocity += track.right_at(s) * wind * delta
+		wind = wind_at(run_clock)
+		v += track.right_at(s) * wind * delta
+	velocity = v
+
+
+func _ski_direction() -> Vector3:
+	return Vector3(-sin(_yaw), 0.0, -cos(_yaw)).slide(_normal).normalized()
+
+
+## Radians from the direction of travel to the skis, positive = skis point left.
+func _angle_to_skis(v: Vector3) -> float:
+	return v.signed_angle_to(_ski_direction(), _normal) if v.length() > 1.0 else 0.0
 
 
 ## True when a thrown ball would clear the snow just ahead: the lip of a jump
@@ -218,12 +255,12 @@ func _check_hazards(before: Vector3) -> void:
 			continue
 		n = n.normalized()
 		var impact := -before.dot(n)
-		var kind: String = other.get_meta(&"kind", "obstacle")
-		if impact >= crash_speed and _race_time > grace_time:
-			_crash("Hit a %s at %d km/h" % [kind, roundi(before.length() * 3.6)], before, n)
+		var kind: String = other.get_meta(&"kind", "an obstacle")
+		if impact >= crash_speed and run_clock > grace_time:
+			_crash("Hit %s at %d km/h" % [kind, roundi(before.length() * 3.6)], before, n)
 			return
 		if impact > 1.0 and _cooldown <= 0.0:
-			_stumble("Clipped a %s" % kind)
+			_stumble("Brushed %s" % kind)
 			velocity = before.slide(n) * 0.65 + n * 2.5
 			return
 
@@ -256,10 +293,9 @@ func _crash(reason: String, before: Vector3, normal: Vector3) -> void:
 	crashed.emit(reason)
 
 
-## Gentle sideways push when another skier is alongside. Never a crash.
-func shove(amount: float) -> void:
-	if mode == Mode.RACING and is_on_floor():
-		velocity += basis.x * amount
+## A gate pole gives way, but it costs a little speed.
+func clip_gate() -> void:
+	velocity *= 0.965
 
 
 ## Lets the race manager end the run for reasons other than an impact.

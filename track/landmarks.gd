@@ -270,7 +270,7 @@ func _timber_gate(s: float, wood: Material) -> void:
 		post.height = 9.5
 		post.material = wood
 		_add_mesh(gate, post, Vector3(side * half, 3.7, 0))
-		_track.props._add_hazard("gate post", _track.point_at(s, side * half), s, side * half, 0.3, 6.0)
+		_track.props._add_hazard("a gate post", _track.point_at(s, side * half), 0.3, 6.0)
 	_add_box(gate, Vector3(half * 2.0 + 4.0, 0.55, 0.6), Vector3(0, 8.4, 0), wood)
 	_add_box(gate, Vector3(half * 2.0 + 1.0, 0.35, 0.4), Vector3(0, 7.2, 0), wood)
 	_add_box(gate, Vector3(half * 2.0 + 4.4, 0.22, 0.9), Vector3(0, 8.8, 0), TrackProps._material(Color(0.93, 0.95, 1.0), 0.85))
@@ -296,7 +296,7 @@ func _stone_arch(s: float, rock: Material) -> void:
 		mi.scale = Vector3(_rng.randf_range(0.9, 1.35), _rng.randf_range(0.7, 1.0), _rng.randf_range(0.9, 1.3))
 	for side: float in [-1.0, 1.0]:
 		var lane := side * (half + 1.5)
-		_track.props._add_hazard("rock arch", _track.point_at(s, lane), s, lane, 4.2, 9.0)
+		_track.props._add_hazard("a rock arch", _track.point_at(s, lane), 4.2, 9.0)
 
 
 func _steam_vent(at: Vector3) -> void:

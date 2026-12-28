@@ -20,6 +20,13 @@ func play_countdown(n: int) -> void:
 		_play(GATE, 1.0)
 
 
+## Two notes up when you are ahead, two down when you are behind.
+func play_split(ahead: bool) -> void:
+	_play(_fanfare[0], 0.35)
+	await get_tree().create_timer(0.12).timeout
+	_play(_fanfare[1] if ahead else _beep, 0.35)
+
+
 func play_bump() -> void:
 	_play(KNOCK, 0.9, randf_range(0.92, 1.08))
 

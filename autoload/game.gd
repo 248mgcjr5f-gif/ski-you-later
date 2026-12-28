@@ -15,12 +15,13 @@ const TRACK_PATHS: Array[String] = [
 	"res://data/tracks/06_viento_blanco.tres",
 	"res://data/tracks/07_parete_rossa.tres",
 ]
-## CPU skill is multiplied by the first value. The second is how hard a hit
-## (m/s into the obstacle) the player survives.
+## cpu multiplies the rivals' skill. crash_speed is how hard a hit (m/s into the
+## obstacle) the player survives. gate_penalty is seconds per missed gate, and
+## 0 means a missed gate ends the run, as in a real race.
 const TUNING := {
-	Difficulty.EASY: {"cpu": 0.84, "crash_speed": 10.0, "catch_up": 0.05},
-	Difficulty.NORMAL: {"cpu": 0.93, "crash_speed": 8.0, "catch_up": 0.03},
-	Difficulty.HARD: {"cpu": 1.0, "crash_speed": 6.5, "catch_up": 0.0},
+	Difficulty.EASY: {"cpu": 0.74, "crash_speed": 11.0, "gate_penalty": 3.0},
+	Difficulty.NORMAL: {"cpu": 0.86, "crash_speed": 9.0, "gate_penalty": 0.0},
+	Difficulty.HARD: {"cpu": 1.0, "crash_speed": 7.5, "gate_penalty": 0.0},
 }
 
 var track_index := 0
@@ -28,6 +29,8 @@ var difficulty := Difficulty.NORMAL
 var player_name := "You"
 var player_country := "Austria"
 var player_code := "AUT"
+var field_seed := 0        ## Same rivals and same times when you try again.
+var watch_first := true    ## Show the skier before you. Off after a restart.
 
 var _save := ConfigFile.new()
 
@@ -45,7 +48,7 @@ func tuning() -> Dictionary:
 
 
 func best_time(track_id: StringName) -> float:
-	return _save.get_value("best", String(track_id), 0.0)
+	return _save.get_value("downhill", String(track_id), 0.0)
 
 
 ## Returns true when this is a new record.
@@ -53,9 +56,22 @@ func submit_time(track_id: StringName, time: float) -> bool:
 	var old := best_time(track_id)
 	if old > 0.0 and time >= old:
 		return false
-	_save.set_value("best", String(track_id), time)
+	_save.set_value("downhill", String(track_id), time)
 	_save.save(SAVE_PATH)
 	return true
+
+
+## From the menu: a new field of rivals.
+func new_race() -> void:
+	field_seed = randi()
+	watch_first = true
+	start_race()
+
+
+## Another try against the same times, straight from the start hut.
+func retry() -> void:
+	watch_first = false
+	start_race()
 
 
 func start_race() -> void:

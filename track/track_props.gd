@@ -10,6 +10,7 @@ const CROWD_SHADER := preload("res://shaders/crowd.gdshader")
 const ROCKS: Array[Mesh] = [preload("res://assets/rocks/rock_0.res"), preload("res://assets/rocks/rock_1.res")]
 
 var crowds: Array[CrowdBlock] = []
+var _gates: MultiMeshInstance3D
 
 var _track: Track
 var _rng := RandomNumberGenerator.new()
@@ -19,12 +20,11 @@ func build(track: Track) -> void:
 	_track = track
 	_rng.seed = track.data.terrain_seed
 	_scatter_trees()
-	_scatter_piste_rocks()
-	_place_markers()
-	_place_gate_flags()
+	_place_gates()
 	_place_netting()
-	_place_arch(track.start_progress, Color("1e66c9"), "START")
-	_place_arch(track.finish_progress, Color("c9271e"), "FINISH")
+	_place_start_house()
+	_place_finish_gantry()
+	_place_timing_posts()
 	_place_crowd(track.finish_progress - 60.0, track.finish_progress + 30.0, 500)
 	_place_crowd(track.start_progress - 10.0, track.start_progress + 25.0, 90)
 	var mid := lerpf(track.start_progress, track.finish_progress, 0.55)
@@ -62,7 +62,7 @@ func _scatter_trees() -> void:
 			var b := Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3.ONE * size)
 			groups[i % 2].append(Transform3D(b, p - Vector3.UP * 0.3))
 			if out < d.half_width + 30.0:
-				_add_hazard("tree", p, at, lane, 0.28 * size, 5.0)
+				_add_hazard("a tree", p, 0.28 * size, 5.0)
 		for k in 2:
 			var xforms: Array[Transform3D] = []
 			xforms.assign(groups[k])
@@ -79,31 +79,6 @@ func _scatter_side_rocks() -> void:
 		_add_rock(xforms, s, lane, _rng.randf_range(0.9, 2.6))
 		s += _rng.randf_range(4.0, 12.0)
 	_place_rocks(xforms, 900.0, 0.66)
-
-
-## Rocks on the piste always leave at least 60% of the width clear, never sit
-## in the first 120 m, after a jump, or on the finish approach.
-func _scatter_piste_rocks() -> void:
-	var d := _track.data
-	if d.piste_hazard_spacing <= 0.0:
-		return
-	var xforms: Array[Transform3D] = []
-	var s := _track.start_progress + 120.0
-	while s < _track.finish_progress - 80.0:
-		if not _near_jump_landing(s):
-			var lane := _rng.randf_range(0.25, 0.8) * d.half_width * (1.0 if _rng.randf() < 0.5 else -1.0)
-			_add_rock(xforms, s, lane, _rng.randf_range(0.8, 1.2))
-			_warning_poles(s - 25.0, lane)
-		s += d.piste_hazard_spacing * _rng.randf_range(0.7, 1.3)
-	# Less snow on these, so they stand out against the piste.
-	_place_rocks(xforms, 600.0, 0.86)
-
-
-func _near_jump_landing(s: float) -> bool:
-	for js in _track.jump_marks:
-		if s > js - 45.0 and s < js + 110.0:
-			return true
-	return false
 
 
 func _place_rocks(xforms: Array[Transform3D], view_distance: float, snow_hold: float) -> void:
@@ -126,100 +101,55 @@ func _add_rock(xforms: Array[Transform3D], s: float, lane: float, radius: float)
 	var p := _track.point_at(s, lane)
 	var b := Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3(radius, radius * 0.9, radius))
 	xforms.append(Transform3D(b, p + Vector3.UP * radius * 0.45))
-	_add_hazard("rock", p, s, lane, radius * 0.85, radius * 1.1)
+	_add_hazard("a rock", p, radius * 0.85, radius * 1.1)
 
 
-func _add_hazard(kind: String, p: Vector3, s: float, lane: float, radius: float, height: float) -> void:
-	var body := StaticBody3D.new()
-	body.collision_layer = Track.LAYER_HAZARD
-	body.collision_mask = 0
-	body.add_to_group(HAZARD_GROUP)
-	body.set_meta(&"kind", kind)
+func _add_hazard(kind: String, p: Vector3, radius: float, height: float) -> void:
 	var cylinder := CylinderShape3D.new()
 	cylinder.radius = radius
 	cylinder.height = height
 	var shape := CollisionShape3D.new()
 	shape.shape = cylinder
 	shape.position.y = height * 0.5 - 0.3
+	_hazard_body(kind, shape).position = p
+
+
+func _hazard_body(kind: String, shape: CollisionShape3D) -> StaticBody3D:
+	var body := StaticBody3D.new()
+	body.collision_layer = Track.LAYER_HAZARD
+	body.collision_mask = 0
+	body.add_to_group(HAZARD_GROUP)
+	body.set_meta(&"kind", kind)
 	body.add_child(shape)
-	body.position = p
 	add_child(body)
-	if absf(lane) < _track.data.half_width + 1.0:
-		_track.hazards.append({"s": s, "lane": lane, "radius": radius})
+	return body
 
 
 # --- Dressing (no colliders, so none of it can end a race) -----------------
 
-## Edge poles: red on the left, blue on the right, with a bright band on top.
-func _place_markers() -> void:
-	for side: float in [-1.0, 1.0]:
-		var xforms: Array[Transform3D] = []
-		var s := _track.start_progress
-		while s <= _track.finish_progress:
-			var p := _track.point_at(s, side * _track.data.half_width)
-			var lean := Basis.from_euler(Vector3(_rng.randf_range(-0.06, 0.06), 0, _rng.randf_range(-0.06, 0.06)))
-			xforms.append(Transform3D(lean, p))
-			s += 14.0
-		var color := Color("e0261c") if side < 0.0 else Color("1c56e0")
-		var mesh := _merge([
-			[_cone(0.035, 0.045, 1.9), Transform3D(Basis.IDENTITY, Vector3(0, 0.8, 0)), _material(color, 0.5, 0.25)],
-			[_cone(0.052, 0.052, 0.22), Transform3D(Basis.IDENTITY, Vector3(0, 1.5, 0)), _material(Color(1.0, 0.86, 0.1), 0.4, 0.4)],
-			[_cone(0.05, 0.05, 0.12), Transform3D(Basis.IDENTITY, Vector3(0, 1.08, 0)), _material(Color.WHITE, 0.5)],
-		])
-		_multimesh(mesh, xforms, 500.0)
-
-
-## Giant-slalom flags at the piste edge, turned to face the skier. They stand
-## on the outside of each bend, where a racer looks for the next line.
-func _place_gate_flags() -> void:
-	const SPACING := 52.0
-	for color_index in 2:
-		var color := Color("d8231a") if color_index == 0 else Color("1a4fd0")
-		var cloth := ShaderMaterial.new()
-		cloth.shader = preload("res://shaders/flag.gdshader")
-		cloth.set_shader_parameter(&"color_a", color)
-		cloth.set_shader_parameter(&"strength", 1.0)
-		cloth.set_shader_parameter(&"pinned", 1.0)
-		var panel := PlaneMesh.new()
-		panel.orientation = PlaneMesh.FACE_Z
-		panel.size = Vector2(1.5, 0.75)
-		panel.subdivide_width = 8
-		var pole := _material(color, 0.45, 0.2)
-		var mesh := _merge([
-			[_cone(0.022, 0.026, 2.1), Transform3D(Basis.IDENTITY, Vector3(-0.75, 0.9, 0)), pole],
-			[_cone(0.022, 0.026, 2.1), Transform3D(Basis.IDENTITY, Vector3(0.75, 0.9, 0)), pole],
-			[panel, Transform3D(Basis.IDENTITY, Vector3(0, 1.45, 0)), cloth],
-		])
-		var xforms: Array[Transform3D] = []
-		var s := _track.start_progress + 45.0 + color_index * SPACING
-		while s < _track.finish_progress - 20.0:
-			var bend := _track.curvature_at(s)
-			var side := signf(bend) if absf(bend) > 0.0008 else (1.0 if color_index == 0 else -1.0)
-			var lane := side * (_track.data.half_width + 0.9)
-			xforms.append(Transform3D(Basis(Vector3.UP, _yaw_at(s)), _track.point_at(s, lane)))
-			s += SPACING * 2.0
-		_multimesh(mesh, xforms, 600.0)
-
-
-## Red safety nets along the outside of every real bend.
+## Red safety nets on the outside of every bend, two rows deep, with a collider
+## in the first row. Ski into one at speed and the run is over.
 func _place_netting() -> void:
 	const STEP := 10.0
 	for side: float in [-1.0, 1.0]:
 		var from := -1.0
-		var s := _track.start_progress + 60.0
-		while s < _track.finish_progress - 70.0:
-			var bend := _track.curvature_at(s) * side
-			if bend > 0.0022 and from < 0.0:
+		var s := _track.start_progress + 30.0
+		while s < _track.finish_progress - 65.0:
+			var wanted := _track.curvature_at(s) * side > 0.0012
+			if wanted and from < 0.0:
 				from = s
-			elif bend <= 0.0022 and from >= 0.0:
+			if from >= 0.0 and (not wanted or s + STEP >= _track.finish_progress - 65.0):
 				if s - from > 25.0:
-					_net(from, s, side * (_track.data.half_width + 2.6), Color("d3211b"))
+					_net(from, s, side * (_track.data.half_width + 1.8), Color("d3211b"), true)
+					_net(from + 4.0, s, side * (_track.data.half_width + 3.8), Color("d3211b"))
+					if s - from > 70.0:
+						_banners((from + s) * 0.5 - 14.0, (from + s) * 0.5 + 14.0, side * (_track.data.half_width + 1.6))
 				from = -1.0
 			s += STEP
 
 
 ## One net hung between posts, following the snow.
-func _net(from: float, to: float, lane: float, color: Color) -> void:
+func _net(from: float, to: float, lane: float, color: Color, solid := false) -> void:
 	const HEIGHT := 1.5
 	var material := ShaderMaterial.new()
 	material.shader = preload("res://shaders/net.gdshader")
@@ -228,6 +158,7 @@ func _net(from: float, to: float, lane: float, color: Color) -> void:
 	st.begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
 	var posts: Array[Transform3D] = []
 	var steps := maxi(1, roundi((to - from) / 2.5))
+	var last := Vector3.ZERO
 	for i in steps + 1:
 		var s := lerpf(from, to, float(i) / steps)
 		var p := _track.point_at(s, lane)
@@ -239,6 +170,9 @@ func _net(from: float, to: float, lane: float, color: Color) -> void:
 		st.add_vertex(p + Vector3.UP * 0.05)
 		if i % 2 == 0:
 			posts.append(Transform3D(Basis.IDENTITY, p + Vector3.UP * 0.75))
+			if solid and i > 0:
+				_net_wall(last, p)
+			last = p
 	var net := MeshInstance3D.new()
 	net.mesh = st.commit()
 	net.material_override = material
@@ -282,75 +216,137 @@ func _banners(from: float, to: float, lane: float) -> void:
 		s += 5.5
 
 
-func _warning_poles(s: float, lane: float) -> void:
-	var pole := CylinderMesh.new()
-	pole.top_radius = 0.05
-	pole.bottom_radius = 0.05
-	pole.height = 2.2
-	pole.material = _material(Color("ffb000"), 0.5, 0.8)
-	var a := _track.point_at(s, lane - 0.8) + Vector3.UP
-	var b := _track.point_at(s, lane + 0.8) + Vector3.UP
-	_multimesh(pole, [Transform3D(Basis(Vector3.BACK, 0.6), a), Transform3D(Basis(Vector3.BACK, -0.6), b)], 400.0)
+func _net_wall(a: Vector3, b: Vector3) -> void:
+	var box := BoxShape3D.new()
+	box.size = Vector3(0.12, 2.4, a.distance_to(b) + 0.4)
+	var shape := CollisionShape3D.new()
+	shape.shape = box
+	_hazard_body("the safety net", shape).look_at_from_position((a + b) * 0.5 + Vector3.UP * 0.8, b + Vector3.UP * 0.8)
 
 
-## An inflatable arch, the kind real races use.
-func _place_arch(s: float, color: Color, text: String) -> void:
-	var arch := Node3D.new()
-	arch.name = text.capitalize() + "Arch"
-	add_child(arch)
-	var width := _track.data.half_width + 1.5
-	arch.position = _track.point_at(s)
-	arch.rotation.y = _yaw_at(s)
-	var skin := _material(color, 0.42)
-	var pale := _material(Color(0.95, 0.96, 0.98), 0.45)
-	var parts: Array[Array] = []
-	const TOP := 6.6
+# --- The course ------------------------------------------------------------
+
+## A gate is two pairs of poles, each with a panel. You ski between the pairs,
+## and the pair you turn round is the one next to the blue line.
+func _place_gates() -> void:
+	const ORANGE := Color("ff4a12")
+	var cloth := ShaderMaterial.new()
+	cloth.shader = preload("res://shaders/flag.gdshader")
+	cloth.set_shader_parameter(&"color_a", ORANGE)
+	cloth.set_shader_parameter(&"color_b", Color("ff6a2a"))
+	cloth.set_shader_parameter(&"strength", 1.0)
+	cloth.set_shader_parameter(&"pinned", 1.0)
+	var panel := PlaneMesh.new()
+	panel.orientation = PlaneMesh.FACE_Z
+	panel.size = Vector2(1.45, 1.0)
+	panel.subdivide_width = 8
+	var pole := _material(ORANGE, 0.4, 0.25)
+	var foot := _material(Color("35c04a"), 0.5)
+	var parts := [[panel, Transform3D(Basis.IDENTITY, Vector3(0.725, 1.5, 0)), cloth]]
+	for x: float in [0.0, 1.45]:
+		parts.append([_cone(0.024, 0.034, 2.1), Transform3D(Basis.IDENTITY, Vector3(x, 1.05, 0)), pole])
+		parts.append([_cone(0.042, 0.042, 0.34), Transform3D(Basis.IDENTITY, Vector3(x, 0.15, 0)), foot])
+	var xforms: Array[Transform3D] = []
+	for g in _track.course.gates:
+		# Panels hang outside the opening, so the first pole is the one that counts.
+		for lane: float in [g.left, g.right]:
+			var out := -1.0 if lane == g.left else 1.0
+			var turn := _yaw_at(g.s) + (PI if out < 0.0 else 0.0)
+			xforms.append(Transform3D(Basis(Vector3.UP, turn), _track.point_at(g.s, lane)))
+	_gates = _multimesh(_merge(parts), xforms, 700.0)
+
+
+## Knock down the pole that was hit and let it spring back up.
+func bend_gate(index: int, lane: float) -> void:
+	var g := _track.course.gates[index]
+	var which := index * 2 + (0 if absf(lane - g.left) < absf(lane - g.right) else 1)
+	var home := _gates.multimesh.get_instance_transform(which)
+	var axis := _track.right_at(g.s)
+	var swing := func(angle: float) -> void:
+		_gates.multimesh.set_instance_transform(which, Transform3D(Basis(axis, -angle) * home.basis, home.origin))
+	var tween := create_tween()
+	tween.tween_method(swing, 0.0, 1.25, 0.08)
+	tween.tween_method(swing, 1.25, 0.0, 1.1).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
+
+
+## The start hut: open at the back so the camera can look down the hill.
+func _place_start_house() -> void:
+	var s := _track.start_progress - 1.6
+	var hut := Node3D.new()
+	hut.name = "StartHouse"
+	add_child(hut)
+	hut.position = _track.point_at(s)
+	hut.rotation.y = _yaw_at(s)
+	const RED := Color("c81f26")
+	const BLUE := Color("1550a8")
 	for side: float in [-1.0, 1.0]:
-		var foot := arch.to_local(_track.point_at(s, side * width)).y - 0.6
-		var leg := _cone(0.62, 0.72, TOP - foot - 0.6)
-		leg.radial_segments = 20
-		parts.append([leg, Vector3(side * width, (TOP - 0.6 + foot) * 0.5, 0), Vector3.ZERO, skin])
-		var bend := _cone(0.62, 0.62, 1.5)
-		bend.radial_segments = 20
-		parts.append([bend, Vector3(side * (width - 0.36), TOP - 0.3, 0), Vector3(0, 0, side * PI * 0.25), pale])
-		var knuckle := SphereMesh.new()
-		knuckle.radius = 0.63
-		knuckle.height = 1.26
-		parts.append([knuckle, Vector3(side * width, TOP - 0.75, 0), Vector3.ZERO, pale])
-		parts.append([knuckle, Vector3(side * (width - 0.8), TOP, 0), Vector3.ZERO, pale])
-	var beam := _cone(0.62, 0.62, width * 2.0 - 1.6)
-	beam.radial_segments = 20
-	parts.append([beam, Vector3(0, TOP, 0), Vector3(0, 0, PI * 0.5), skin])
-	for part in parts:
-		var mi := MeshInstance3D.new()
-		mi.mesh = part[0]
-		mi.position = part[1]
-		mi.rotation = part[2]
-		mi.material_override = part[3]
-		arch.add_child(mi)
-	_box(arch, Vector3(9.0, 1.7, 0.1), Vector3(0, TOP, 0.68), color.darkened(0.25))
-	var checks := _box(arch, Vector3(width * 2.0, 0.5, 0.06), Vector3(0, TOP - 0.95, 0), Color.WHITE)
-	checks.material_override = _checks(width * 4.0)
+		_box(hut, Vector3(1.1, 3.3, 3.0), Vector3(side * 2.35, 1.4, 0), RED)
+		_box(hut, Vector3(0.86, 1.5, 0.06), Vector3(side * 2.35, 1.9, -1.52), BLUE)
+		_box(hut, Vector3(0.06, 1.2, 2.2), Vector3(side * 1.78, 1.6, 0), BLUE)
+		_sign(hut, "KITE", Vector3(side * 2.35, 2.2, -1.57), PI, 0.0032)
+		_sign(hut, "LARCH", Vector3(side * 2.35, 1.6, -1.57), PI, 0.0028)
+		_sign(hut, "FLY TO THE SKI", Vector3(side * 1.74, 1.6, 0), -side * PI * 0.5, 0.0034)
+		# The two posts that hold the starting wand.
+		_box(hut, Vector3(0.14, 0.85, 0.14), Vector3(side * 0.62, 0.42, -1.1), Color(0.93, 0.94, 0.96))
+	_box(hut, Vector3(5.8, 0.75, 3.0), Vector3(0, 3.42, 0), RED)
+	_box(hut, Vector3(6.2, 0.1, 3.4), Vector3(0, 3.84, 0), Color(0.93, 0.95, 0.98))
+	_sign(hut, "FLY TO THE SKI", Vector3(0, 3.42, 1.54), 0.0, 0.0056)
+	_sign(hut, _track.data.display_name.to_upper(), Vector3(0, 3.42, -1.54), PI, 0.0056)
+
+
+func _sign(parent: Node3D, text: String, at: Vector3, yaw: float, pixel_size: float) -> void:
 	var label := Label3D.new()
 	label.text = text
-	label.font_size = 160
+	label.font_size = 96
+	label.pixel_size = pixel_size
 	label.outline_size = 0
-	label.pixel_size = 0.0085
-	label.position = Vector3(0, TOP, 0.76)
-	arch.add_child(label)
+	label.shaded = true
+	label.double_sided = false
+	label.position = at
+	label.rotation.y = yaw
+	label.visibility_range_end = 260.0
+	parent.add_child(label)
 
 
-func _checks(count: float) -> StandardMaterial3D:
-	var image := Image.create(2, 2, false, Image.FORMAT_RGB8)
-	image.fill(Color(0.95, 0.95, 0.95))
-	image.set_pixel(0, 0, Color(0.03, 0.03, 0.03))
-	image.set_pixel(1, 1, Color(0.03, 0.03, 0.03))
-	var m := StandardMaterial3D.new()
-	m.albedo_texture = ImageTexture.create_from_image(image)
-	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-	m.uv1_triplanar = true
-	m.uv1_scale = Vector3.ONE * 2.0
-	return m
+## A flat banner on two slanting legs across the finish line.
+func _place_finish_gantry() -> void:
+	const RED := Color("d01226")
+	const HIGH := 6.8
+	var s := _track.finish_progress
+	var half := _track.data.half_width - 1.0
+	var gantry := Node3D.new()
+	gantry.name = "FinishGantry"
+	add_child(gantry)
+	gantry.position = _track.point_at(s)
+	gantry.rotation.y = _yaw_at(s)
+	_box(gantry, Vector3(half * 2.0 + 3.9, 2.5, 0.8), Vector3(0, HIGH, 0), RED)
+	for side: float in [-1.0, 1.0]:
+		var foot := gantry.to_local(_track.point_at(s, side * half))
+		var top := Vector3(side * (half + 1.0), HIGH, 0)
+		var leg := _box(gantry, Vector3(2.0, top.distance_to(foot) + 0.6, 0.76), (top + foot) * 0.5, RED)
+		leg.rotation.z = -side * atan2(1.0, HIGH - foot.y)
+		_box(gantry, Vector3(1.4, 0.9, 0.82), foot.lerp(top, 0.42), Color("12306b")).rotation.z = leg.rotation.z
+		_sign(gantry, "KITE", foot.lerp(top, 0.42) + Vector3(0, 0, 0.43), 0.0, 0.0046)
+	for face: Array in [[0.42, 0.0], [-0.42, PI]]:
+		var z: float = face[0]
+		_sign(gantry, "FINISH", Vector3(0, HIGH, z), face[1], 0.017)
+		for side: float in [-1.0, 1.0]:
+			_sign(gantry, "FLY TO THE SKI" if side < 0.0 else "KITE & LARCH", Vector3(side * half * 0.62, HIGH, z), face[1], 0.0085)
+
+
+## Two small posts with a light beam at every intermediate time.
+func _place_timing_posts() -> void:
+	for i in _track.course.splits.size():
+		var s := _track.course.splits[i]
+		for side: float in [-1.0, 1.0]:
+			var p := _track.point_at(s, side * (_track.data.half_width - 0.3))
+			var post := Node3D.new()
+			add_child(post)
+			post.position = p
+			post.rotation.y = _yaw_at(s)
+			_box(post, Vector3(0.16, 1.3, 0.16), Vector3(0, 0.6, 0), Color("f2c21a"))
+			_box(post, Vector3(1.3, 0.8, 0.06), Vector3(side * 0.5, 1.7, 0), Color("12306b"))
+			_sign(post, "TIME %d" % (i + 1), Vector3(side * 0.5, 1.7, 0.05), 0.0, 0.0034)
 
 
 func _place_crowd(from: float, to: float, count: int) -> void:

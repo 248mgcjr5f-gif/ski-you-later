@@ -7,7 +7,11 @@ uniform vec3 snow_tint : source_color = vec3(0.93, 0.96, 1.0);
 uniform vec3 rock_color : source_color = vec3(0.33, 0.33, 0.36);
 // 1 on the course terrain. 0 on rock formations, which have no piste mask.
 uniform float use_piste_mask = 1.0;
-uniform float piste_half_width = 14.0;
+// Blue dye. 1 on the course terrain, whose UV2 holds the metres to each line.
+uniform float blue_lines = 0.0;
+uniform float cross_lines[16];
+uniform float finish_line = -1000.0;
+uniform float start_line = -1000.0;
 // How flat a surface must be to keep its snow. Higher shows more rock.
 uniform float snow_hold = 0.69;
 uniform float rock_scale = 0.12;
@@ -70,10 +74,24 @@ void fragment() {
 	float ridge = 1.0 - abs(streak * 2.0 - 1.0);
 	snow *= mix(1.0, mix(0.84, 1.03, ridge), mix(1.0, 0.35, piste));
 
-	// Blue dye sprayed along both edges, as on a real race course.
-	float edge = abs(abs(UV.x) - piste_half_width + 0.5);
-	float dye = (1.0 - smoothstep(0.07, 0.16 + dist * 0.002, edge)) * use_piste_mask * smoothstep(0.1, 0.4, small + 0.1);
-	snow = mix(snow, vec3(0.05, 0.22, 0.75), dye * 0.75);
+	// Blue dye along the course and across it, sprayed by hand: uneven, a bit
+	// ragged, and soaked in rather than painted on.
+	float spray = (small - 0.5) * 0.30 + (grit - 0.5) * 0.18;
+	float wide = 0.17 + dist * 0.0022;
+	float edge = min(abs(UV2.x + spray), abs(UV2.y + spray));
+	float dye = 1.0 - smoothstep(wide * 0.45, wide, edge);
+	dye *= step(start_line + 4.0, UV.y) * step(UV.y, finish_line);
+	float across = 1000.0;
+	for (int i = 0; i < 16; i++) {
+		across = min(across, abs(UV.y - cross_lines[i]) + (1.0 - step(1.0, cross_lines[i])) * 1000.0);
+	}
+	float inside = step(-0.4, UV2.x) * step(UV2.y, 0.4);
+	dye = max(dye, (1.0 - smoothstep(wide * 0.45, wide, across + spray * 0.6)) * inside);
+	dye *= blue_lines * smoothstep(0.08, 0.35, small + 0.12);
+	snow = mix(snow, vec3(0.02, 0.33, 0.80), dye * 0.82);
+	// The finish: a red line right across.
+	float red = (1.0 - smoothstep(0.35, 0.5, abs(UV.y - finish_line) + spray * 0.4)) * piste * blue_lines;
+	snow = mix(snow, vec3(0.78, 0.03, 0.03), red * 0.85);
 
 	// Spindrift: two streaky layers sliding over each other.
 	vec2 gust = along * vec2(0.035, 0.16) - vec2(TIME * 0.32, TIME * 0.03);

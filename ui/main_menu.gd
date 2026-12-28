@@ -64,8 +64,8 @@ func _on_track_selected(index: int) -> void:
 	Game.track_index = index
 	var t := Game.current_track()
 	var best := Game.best_time(t.id)
-	info.text = "%s\n%s\n\n%s\n\nLength %d m   Best %s" % [
-		t.display_name, t.location, t.description, roundi(t.length),
+	info.text = "%s\n%s\n\n%s\n\n%d gates over %d m, %d m drop\nBest %s" % [
+		t.display_name, t.location, t.description, roundi((t.length - 130.0) / t.gate_spacing), roundi(t.length), roundi(t.length * tan(deg_to_rad(t.slope_deg))),
 		RaceEntry.format_time(best) if best > 0.0 else "none yet"]
 
 
@@ -75,4 +75,4 @@ func _start() -> void:
 	var chosen: Dictionary = Competitors.ROSTER[maxi(country.selected, 0)]
 	Game.player_country = chosen.country
 	Game.player_code = chosen.code
-	Game.start_race()
+	Game.new_race()

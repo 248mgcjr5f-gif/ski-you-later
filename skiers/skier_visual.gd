@@ -41,6 +41,11 @@ func build(suit: Color, number := 1, skin := Color.WHITE) -> void:
 	pose(0.0, 0.0)
 
 
+## How far a skier leans in to balance a sideways pull, in radians.
+static func lean_for(side_load: float) -> float:
+	return atan(side_load / SkiPhysics.GRAVITY) * 1.05
+
+
 ## lean: radians, positive leans left. tuck: 0..1. crouch: 0..1 after landings.
 func pose(lean: float, tuck: float, crouch := 0.0) -> void:
 	rotation = Vector3.ZERO
@@ -61,16 +66,18 @@ func _solve(lean: float, tuck: float, crouch: float, life: float) -> void:
 	_pose.resize(BONES.size())
 	var fwd := Vector3.FORWARD
 	var roll := Basis(Vector3.BACK, lean)
+	var carve := smoothstep(0.25, 0.95, absf(lean))  # 1 = hips almost on the snow.
+	var stance := STANCE + 0.10 * carve
 	# Skis stay on the snow and roll onto their edges; the hips drop inside.
 	var hip := roll * Vector3(0.0,
-		lerpf(0.88, 0.57, tuck) - 0.20 * crouch + 0.010 * life,
+		lerpf(0.88, 0.57, tuck) - 0.20 * crouch - 0.10 * carve + 0.010 * life,
 		lerpf(0.10, 0.27, tuck) + 0.05 * crouch)
 	var ankles: Array[Vector3] = []
 	var sockets: Array[Vector3] = []
 	# Pelvis and chest stay more upright than the legs.
 	var pelvis_roll := Basis(Vector3.BACK, lean * 0.55)
 	for side: float in [-1.0, 1.0]:
-		ankles.append(Vector3(side * STANCE, 0.0, 0.0) + roll * Vector3(0.0, 0.165, 0.03))
+		ankles.append(Vector3(side * stance, 0.0, -side * signf(lean) * 0.10 * carve) + roll * Vector3(0.0, 0.165, 0.03))
 		sockets.append(pelvis_roll * Vector3(side * 0.095, -0.01, 0.0))
 	# A leg can't stretch: sink until the longer one reaches.
 	for k in 4:
@@ -106,8 +113,13 @@ func _solve(lean: float, tuck: float, crouch: float, life: float) -> void:
 		# In a turn the inside hand drops and the outside hand reaches forward.
 		var wide := Vector3(side * 0.40 + hip.x * 0.6, 0.93 - side * lean * -0.16, -0.33 + 0.10 * side * lean)
 		wide.y += 0.012 * life * side
+		# Deep in a carve the inside hand brushes the snow and the outside arm balances.
+		if side * lean < 0.0:
+			wide = wide.lerp(Vector3(chest.x + side * 0.34, 0.16, chest.z - 0.16), carve)
+		else:
+			wide = wide.lerp(chest + Vector3(side * 0.46, 0.10, -0.18), carve)
 		var tight := head + Vector3(side * 0.085, -0.20, -0.27)
-		var hand := wide.lerp(tight, tuck)
+		var hand := wide.lerp(tight, tuck * (1.0 - carve))
 		hand = shoulder + (hand - shoulder).limit_length(UPPER_ARM + FOREARM - 0.015)
 		var elbow := _joint(shoulder, hand, UPPER_ARM, FOREARM, Vector3(side * 0.8, -0.6, 0.3).normalized())
 		var inside := ((shoulder + hand) * 0.5 - elbow).normalized()
