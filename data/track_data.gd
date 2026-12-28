@@ -35,6 +35,10 @@ enum TreeStyle { NONE, CONIFER, BIRCH }
 @export var gate_spacing := 70.0        ## Metres from one gate to the next.
 @export var gate_offset := 5.0          ## How far each turning pole stands from the middle.
 @export var gate_width := 10.0          ## Opening between the poles.
+## Shown in the menu only. After changing a track, run tests/bot_race.tscn with
+## count=1 to print the new numbers.
+@export var gate_count := 0
+@export var drop := 0                   ## Metres of height from start to finish.
 
 @export_group("Obstacles")
 @export var tree_style := TreeStyle.CONIFER

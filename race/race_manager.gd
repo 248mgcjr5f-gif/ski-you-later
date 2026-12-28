@@ -23,6 +23,7 @@ const OFF_COURSE_LIMIT := 4.0     ## Seconds before the run is over.
 const STUCK_SPEED := 1.0
 const STUCK_LIMIT := 5.0          ## Seconds stopped before the run is over.
 const PAUSE_AFTER_RUN := 4.0
+const PAUSE_AFTER_FALL := 2.6
 const SHOW_BEFORE := 16.0         ## Seconds of the previous skier's run to show.
 const SHOW_AFTER := 9.0           ## Seconds of each later skier's run to show.
 const LINGER := 2.6               ## Seconds to leave a finished rival on screen.
@@ -133,7 +134,9 @@ func _physics_process(delta: float) -> void:
 			_step_player(delta)
 		State.RUN_DONE:
 			_timer -= delta
-			if _timer <= 0.0:
+			if _timer <= 0.0 and player_entry.status == RaceEntry.Status.DNF:
+				_show_results()  # Straight to "Race again": nothing left to wait for.
+			elif _timer <= 0.0:
 				_queue = []
 				for run in _runs:
 					if run.entry.bib > player_entry.bib:
@@ -299,6 +302,7 @@ func _on_player_crashed(reason: String) -> void:
 	player_entry.status = RaceEntry.Status.DNF
 	player_entry.note = reason
 	_end_run()
+	_timer = PAUSE_AFTER_FALL
 	player_out.emit(player_entry)
 
 

@@ -23,6 +23,7 @@ func _ready() -> void:
 	_pad.draw.connect(_draw_pad)
 	_pad.resized.connect(_place)
 	add_child(_pad)
+	visibility_changed.connect(_release_all)
 	_place()
 
 
@@ -52,6 +53,8 @@ func _place() -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if not visible:
+		return
 	if event is InputEventScreenTouch:
 		var action := _action_at(event.position) if event.pressed else &""
 		if action == &"pause":

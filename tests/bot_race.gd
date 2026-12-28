@@ -5,7 +5,7 @@ extends Node
 ## mode: finish = ski the fast line, miss = go round the outside of gate 4,
 ##       net = aim for the netting, wander = leave the course.
 ## watch=1 also shows the rival before the player. care=0..1 is how close to
-## the limit the bot skis. keys=1 steers with late on/off key presses.
+## the limit the bot skis. count=1 prints the number of gates and the drop. keys=1 steers with late on/off key presses.
 
 var _args := {"track": "0", "mode": "finish", "difficulty": "1", "shot": "", "shot_at": "20", "cap": "240", "skip": "0", "watch": "0", "care": "0.85", "keys": "0"}
 var _race: Race
@@ -96,6 +96,9 @@ func _physics_process(delta: float) -> void:
 			var gate := t.course.gates[3]
 			if s > gate.s - 90.0 and s < gate.s + 5.0:
 				lane = gate.inner - gate.side * 2.5
+	if _args.has("count"):
+		print("GATES %s %d length %d drop %d" % [t.data.display_name, t.course.gates.size(), t.data.length, t.point_at(t.start_progress).y - t.point_at(t.finish_progress).y])
+		get_tree().quit()
 	var aim := t.point_at(s + look, lane) - p.global_position
 	var error := angle_difference(atan2(-p.velocity.x, -p.velocity.z) if p.speed > 4.0 else p.rotation.y, atan2(-aim.x, -aim.z))
 	var full := p.edge_force * SkiPhysics.bite_of(t.data.grip)

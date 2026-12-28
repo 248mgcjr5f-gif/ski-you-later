@@ -78,6 +78,11 @@ func _fit() -> void:
 		speed_label.offset_right = -32.0
 		speed_label.offset_top = 72.0
 		speed_label.offset_bottom = 142.0
+		if not Settings.narrow:  # Below the pause button on a phone held sideways.
+			message_label.set_anchors_preset(Control.PRESET_TOP_WIDE)
+			message_label.offset_top = 104.0
+			message_label.offset_bottom = 154.0
+			_split_label.offset_top = 150.0
 
 
 ## The dark panel is as tall as the text in it.
@@ -197,14 +202,14 @@ func _draw_marks() -> void:
 	if _live or next_gate < 0 or not is_instance_valid(_player):
 		return
 	var view := _marks.size
-	var bar := Rect2(view.x * 0.5 - 110.0, view.y - 74.0, 220.0, 9.0)
+	var bar := Rect2(view.x * 0.5 - 110.0, view.y - (232.0 if Settings.touch else 74.0), 220.0, 9.0)
 	var used := clampf(_player.strain, 0.0, 1.35) / 1.35
 	var color := AHEAD.lerp(Color("ffc23a"), smoothstep(0.55, 0.74, used))
 	if _player.strain > 1.0:
 		color = BEHIND
 	_marks.draw_rect(bar.grow(3.0), Color(0, 0, 0, 0.4))
 	_marks.draw_rect(Rect2(bar.position, Vector2(bar.size.x * used, bar.size.y)), color)
-	_marks.draw_string(ThemeDB.fallback_font, bar.position + Vector2(0, -8), "GRIP", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(1, 1, 1, 0.8))
+	_marks.draw_string(ThemeDB.fallback_font, bar.position + Vector2(0, -8), "GRIP", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(1, 1, 1, 0.8))
 	var limit := bar.position.x + bar.size.x / 1.35
 	_marks.draw_line(Vector2(limit, bar.position.y - 5.0), Vector2(limit, bar.end.y + 5.0), Color.WHITE, 2.0)
 	if Game.difficulty == Game.Difficulty.HARD or next_gate >= _track.course.gates.size():

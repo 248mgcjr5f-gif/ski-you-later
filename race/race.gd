@@ -119,6 +119,8 @@ func _make_rival(run: CpuRun) -> CpuSkier:
 
 
 func _on_air(run: CpuRun) -> void:
+	if _touch:
+		_touch.visible = run == null
 	if run == null:
 		_tv.watch(track, null)
 		camera.make_current()
