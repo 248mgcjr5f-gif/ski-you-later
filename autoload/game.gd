@@ -84,6 +84,13 @@ func best_time(track_id: StringName) -> float:
 ## somebody, you or a rival, goes faster in a single race or a time trial.
 func record(data: TrackData) -> RaceEntry:
 	var saved: Dictionary = _save.get_value("records", String(data.id), {})
+	var mine := best_time(data.id)
+	if saved.is_empty() and mine > 0.0 and mine < data.record_time:
+		# A best time from before records were kept. Its splits are an estimate.
+		var splits := data.record_splits.duplicate()
+		for i in splits.size():
+			splits[i] *= mine / data.record_time
+		saved = {"time": mine, "splits": splits, "name": player_name, "code": player_code, "mine": true}
 	var e := RaceEntry.create(saved.get("name", data.record_name), "", saved.get("code", data.record_code), 0, saved.get("mine", false))
 	e.time = saved.get("time", data.record_time)
 	e.splits = saved.get("splits", data.record_splits)
