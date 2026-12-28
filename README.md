@@ -25,6 +25,17 @@ used, and past the white line the skis skid, which costs speed and runs wide.
 Standing up holds about half as much again as a full tuck. All numbers are in
 `skiers/ski_physics.gd` and the "Edging" group of `skiers/player_skier.gd`.
 
+The racer jumps out of the hut and skates up to speed by itself; the numbers are
+`LAUNCH_*` in `ski_physics.gd`, and rivals use the same ones.
+
+## Sense of speed
+
+| Part | Where |
+|---|---|
+| Motion blur (scenery smears, racer stays sharp) | `SHUTTER` in `race/motion_blur.gd`; players change it with "Speed blur" in Settings |
+| Wider, lower, closer view at speed, camera falling behind on acceleration, shake | `skiers/chase_camera.gd` |
+| Loose snow in the air and on the ground, fir twigs, earlier tracks | `skiers/speed_flecks.gd`, `track/track_props.gd`, `shaders/snow.gdshader` |
+
 ## Setting a course
 
 `track/course.gd` places the gates, works out the fast line and draws the blue

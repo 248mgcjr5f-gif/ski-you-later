@@ -6,7 +6,7 @@ extends RefCounted
 ## s is progress along the centreline and lane is metres right of it, the same
 ## two numbers the rest of the game uses.
 
-const FIRST_GATE := 75.0       ## Metres after the start.
+const FIRST_GATE := 100.0      ## Metres after the start.
 const LAST_GATE := 55.0        ## Metres before the finish.
 const APEX_CLEARANCE := 1.3    ## How far from the turning pole the fast line runs.
 const SPLITS: Array[float] = [0.2, 0.4, 0.6, 0.8]
