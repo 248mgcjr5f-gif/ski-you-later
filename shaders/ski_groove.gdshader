@@ -9,6 +9,9 @@ uniform vec3 color : source_color = vec3(0.42, 0.52, 0.68);
 uniform float half_width = 0.05;  // Metres.
 uniform float depth = 0.035;
 
+// Where the snow itself is pressed in: middle x and z, and radius.
+global uniform vec3 pressed_circle;
+
 varying vec3 world_pos;
 varying vec3 across;
 
@@ -37,5 +40,6 @@ void fragment() {
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 	ALBEDO = mix(vec3(0.9, 0.94, 1.0), color, deep);
 	ALPHA = mix(0.75 * smoothstep(1.0, 0.7, abs(UV.x)), 0.6, deep) * smoothstep(1.02, 0.95, abs(UV.x));
+	ALPHA *= smoothstep(pressed_circle.z * 0.84, pressed_circle.z, distance(world_pos.xz, pressed_circle.xy) + 0.001);
 	ROUGHNESS = 0.6;
 }

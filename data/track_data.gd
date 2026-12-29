@@ -73,7 +73,10 @@ enum TreeStyle { NONE, CONIFER, BIRCH }
 @export var ambient_energy := 0.6
 @export var fog_density := 0.0008
 @export var sun_size_deg := 0.55        ## Real sun: 0.53. Larger = softer shadows, for haze and cloud.
-@export var volumetric_density := 0.0   ## 0 = volumetric fog off.
+@export var volumetric_density := 0.0   ## Even haze that shows shafts of light. Forward+, Medium and High.
+@export var mist_density := 0.0         ## Banks of mist on the course. 0 = none.
+@export var mist_height := 6.0          ## Metres in which the mist thins out.
+@export_range(0.0, 1.0) var mist_cover := 0.5 ## Share of the course under mist.
 @export var snowfall := 0.0             ## 0..1
 @export var floodlights := false
 @export var frozen_lake_finish := false

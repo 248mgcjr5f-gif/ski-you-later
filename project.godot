@@ -68,6 +68,15 @@ common/physics_interpolation=true
 
 [shader_globals]
 
+snow_patch={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+pressed_circle={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}
+
 relief_steps={
 "type": "int",
 "value": 10

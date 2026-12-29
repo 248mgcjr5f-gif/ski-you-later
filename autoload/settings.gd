@@ -63,7 +63,7 @@ func apply() -> void:
 	view.msaa_3d = Viewport.MSAA_DISABLED if quality == Quality.LOW else Viewport.MSAA_2X
 	view.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if quality == Quality.LOW and not web else Viewport.SCALING_3D_MODE_BILINEAR
 	view.scaling_3d_scale = 0.75 if quality == Quality.LOW else 1.0
-	RenderingServer.directional_shadow_atlas_set_size(2048 if quality == Quality.LOW else 4096, true)
+	RenderingServer.directional_shadow_atlas_set_size([2048, 4096, 8192][quality], true)
 	RenderingServer.sub_surface_scattering_set_quality(
 		RenderingServer.SUB_SURFACE_SCATTERING_QUALITY_DISABLED if quality == Quality.LOW
 		else RenderingServer.SUB_SURFACE_SCATTERING_QUALITY_LOW)

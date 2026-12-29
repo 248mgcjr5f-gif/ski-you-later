@@ -115,7 +115,7 @@ the sun to give them a shadow. Shared code: `shaders/relief.gdshaderinc`.
 
 | Surface | How | Where to tune it |
 |---|---|---|
-| Snow, groomer grooves, rock | Full walk and sun shadow, up to 24 m away | `snow_depth`, `drift_depth`, `piste_depth`, `groove_depth`, `rock_depth`, `relief_reach` in `snow.gdshader` |
+| Snow, groomer grooves, rock | Full walk and sun shadow, up to 24 m away | `snow_depth`, `drift_depth`, `piste_depth`, `groove_depth`, `rock_depth`, `relief_reach` in `snow_surface.gdshaderinc` |
 | Timber, masonry, shingles | Full walk and sun shadow, up to 60 m away | `depth` in `TrackProps._building()` |
 | Ski tracks | Rounded channel worked out in the shader | `depth` in `ski_groove.gdshader` |
 | Firs | Three tries, darker between the branches | `crown_depth` in `tree_card.gdshader` |
@@ -129,6 +129,42 @@ The number of steps follows the graphics quality: `relief_steps` in
 
 Rebuild the maps with `tools/depth/make_depth.py`. Look at them up close, and with
 `steps=0` to compare: `godot --path . res://tests/depth_view.tscn -- out=/tmp/depth`
+
+## Mist
+
+Banks of mist lie on each course and drift with the wind. `shaders/fog_banks.gdshaderinc`
+says where they are; two renderers draw them (`track/valley_fog.gd` picks one):
+
+- Desktop, Medium and High: Godot's volumetric fog, with light and shadow in it.
+- Browser, and desktop on Low: `shaders/fog_march.gdshader`, a pass over the whole
+  screen that adds up the mist along each view ray. No shafts of light there,
+  because Godot's volumetric fog only exists in Forward+.
+
+Per course, in `data/tracks/*.tres`: `mist_density`, `mist_height`, `mist_cover`.
+Look at it with `res://tests/fog_view.tscn -- track=1 at=500 out=/tmp/fog`
+(`mist=0` leaves it out).
+
+## Snow that gives way
+
+`track/snow_patch.gd` lays a fine mesh over the piste around whoever is on camera.
+Its bumps are real geometry. The skis press trenches into it and push up banks:
+deeper under load, wider when skidding. A small viewport paints the trenches from
+above (`ski_press.gdshader`); `snow_dense.gdshader` lifts and lights the snow.
+
+- For the eye only. Skiing still uses the smooth terrain, so bumps and trenches
+  do not affect handling or times.
+- Only on the piste, and only the last 13 metres or so. Beyond that the flat ski
+  tracks take over.
+- Tuning: `FINENESS`, `WINDOW` and `_point()` in `snow_patch.gd`, `lump_height` in
+  `snow_surface.gdshaderinc`.
+
+`skiers/snow_burst.gd` throws up snow at the start, landings, gate poles, stumbles
+and crashes. Strengths are set in `race/race.gd`, at each call of `_throw_snow()`.
+
+## Shadows
+
+Four cascaded shadow maps. The first covers only the racer and the fresh tracks.
+Splits: `track/track_mood.gd`. Atlas size per quality: `autoload/settings.gd`.
 
 ## Browser version
 

@@ -24,7 +24,7 @@ func _ready() -> void:
 	_place = Game.session.player_place()
 	get_viewport().disable_3d = true
 	await track.build(Game.current_track(), func(share: float) -> void: loading.emit(share))
-	mood.apply(track.data)
+	mood.apply(track.data, track)
 	_build_stage()
 	mood.follow(_camera)
 	get_viewport().disable_3d = false

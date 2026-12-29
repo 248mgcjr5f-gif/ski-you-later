@@ -23,6 +23,8 @@ signal built                   ## Everything is there and the race has begun.
 
 var _touch: TouchControls
 var _tv := TvCamera.new()
+var _snow := SnowPatch.new()
+var _burst := SnowBurst.new()
 var _flecks := SpeedFlecks.new()
 var _runs: Array[CpuRun] = []
 var _colors := {}            ## RaceEntry -> suit colour
@@ -52,10 +54,13 @@ func _ready() -> void:
 func _set_up() -> void:
 	var data := track.data
 	var tuning := Game.tuning()
-	mood.apply(data)
+	mood.apply(data, track)
 	if Game.session.has_rivals():
 		_runs = _simulate_rivals(float(tuning.cpu))
 	add_child(_tv)
+	add_child(_snow)
+	add_child(_burst)
+	_snow.setup(track)
 	add_child(_flecks)
 	player.visual.build(Color("ff5a1f"), Session.PLAYER_BIB)
 	player.crash_speed = tuning.crash_speed
@@ -92,6 +97,7 @@ func _connect_signals() -> void:
 		elif n == 1:
 			player.load_start(1.0))
 	player.launched.connect(race_audio.play_launch)
+	player.launched.connect(func() -> void: _throw_snow(0.35))
 	manager.on_air.connect(_on_air)
 	manager.race_started.connect(func() -> void: hud.start_run(manager.leader()))
 	manager.split_passed.connect(_on_split_passed)
@@ -109,6 +115,7 @@ func _process(delta: float) -> void:
 	hud.set_clock(manager.clock + (manager.player_entry.penalty if manager.state == RaceManager.State.RUN else 0.0))
 	hud.next_gate = manager.next_gate if manager.state == RaceManager.State.RUN else -1
 	var subject: Node3D = manager.shown if manager.shown else player
+	_snow.follow(subject)
 	blur.update(track, subject, 0.0 if _tv.current else camera.speed_factor, delta)
 	_flecks.follow(player, camera.speed_factor)
 	var racers := PackedFloat32Array()
@@ -183,27 +190,40 @@ func _on_gate_missed(index: int, penalty: float) -> void:
 		race_audio.play_split(false)
 
 
+## strength: 0..1. The snow flies on with the skier.
+func _throw_snow(strength: float) -> void:
+	var carry := player.velocity
+	if player.is_on_floor():
+		# At a landing the speed still points into the ground.
+		carry = carry.slide(player.get_floor_normal())
+	_burst.burst(player.global_position, carry, strength)
+
+
 func _on_gate_touched(index: int) -> void:
 	var s: float = track.course.gates[index].s
 	track.props.bend_gate(index, track.lane_of(player.global_position, s))
 	race_audio.play_bump()
 	camera.kick(0.35)
+	_throw_snow(0.3)
 
 
 func _on_player_stumbled(reason: String) -> void:
 	hud.flash(reason)
 	camera.kick(0.6)
+	_throw_snow(0.65)
 	race_audio.play_bump()
 
 
 func _on_player_landed(impact: float) -> void:
 	camera.kick(clampf(impact / 14.0, 0.0, 1.0))
 	race_audio.play_landing(impact)
+	_throw_snow(clampf(impact / 7.0, 0.0, 1.0))
 
 
 func _on_player_out(entry: RaceEntry) -> void:
 	hud.show_out(entry.note)
 	camera.kick(1.5)
+	_throw_snow(1.0)
 	race_audio.play_crash()
 	track.props.gasp()
 

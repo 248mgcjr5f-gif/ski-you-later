@@ -56,7 +56,7 @@ func _take(shot: Dictionary) -> void:
 	_track = race.get_node("Track")
 	var mood: TrackMood = race.get_node("Mood")
 	await _track.build(Game.track(shot.track))
-	mood.apply(_track.data)
+	mood.apply(_track.data, _track)
 
 	var s: float = _track.finish_progress + float(shot.at_finish) if shot.has("at_finish") else _track.course.gates[shot.gate].s + float(shot.get("past", 0.5))
 	var racer: CpuSkier = preload("res://skiers/cpu_skier.tscn").instantiate()

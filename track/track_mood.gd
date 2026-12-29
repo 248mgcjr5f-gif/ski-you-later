@@ -5,6 +5,8 @@ extends Node3D
 var _camera: Camera3D
 var _data: TrackData
 var _clouds: MeshInstance3D
+var _track: Track
+var _mist: ValleyFog
 
 @onready var world: WorldEnvironment = $WorldEnvironment
 @onready var sun: DirectionalLight3D = $Sun
@@ -14,23 +16,27 @@ var _clouds: MeshInstance3D
 func _ready() -> void:
 	Settings.changed.connect(func() -> void:
 		if _data:
-			apply(_data))
+			apply(_data, _track))
 
 
-func apply(data: TrackData) -> void:
+## Without a track there is no ground for the mist to lie on, so it stays away.
+func apply(data: TrackData, track: Track = null) -> void:
 	_data = data
+	_track = track
 	var quality := Settings.quality
 	sun.rotation_degrees = Vector3(data.sun_pitch_deg, data.sun_yaw_deg, 0.0)
 	world.environment = _environment(data)
 	RenderingServer.global_shader_parameter_set(&"sun_direction", sun.global_basis.z)
 	sun.light_color = data.sun_color
 	sun.light_energy = data.sun_energy
+	sun.light_volumetric_fog_energy = 2.0  # Bright shafts between the trees.
 	sun.shadow_enabled = true
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
 	sun.directional_shadow_max_distance = 140.0 if quality == Settings.Quality.LOW else 220.0
-	# Most of the detail goes to the first metres, where the racer is.
-	sun.directional_shadow_split_1 = 0.045
-	sun.directional_shadow_split_2 = 0.14
+	# Four cascaded shadow maps. The first covers only the racer and the fresh
+	# tracks, about 8 metres, so the trenches get crisp shadows too.
+	sun.directional_shadow_split_1 = 0.035
+	sun.directional_shadow_split_2 = 0.11
 	sun.directional_shadow_split_3 = 0.4
 	sun.directional_shadow_blend_splits = quality == Settings.Quality.HIGH
 	# Above 0 this switches on contact-hardening shadows (Forward+ only).
@@ -39,6 +45,7 @@ func apply(data: TrackData) -> void:
 	# Renderers without that get an even blur instead.
 	sun.shadow_blur = clampf(0.9 + data.sun_size_deg * 0.6, 1.0, 2.5)
 	_build_clouds(data)
+	_build_mist()
 	snowfall.emitting = data.snowfall > 0.0
 	snowfall.visible = data.snowfall > 0.0
 	snowfall.amount_ratio = clampf(data.snowfall, 0.0, 1.0)
@@ -53,6 +60,16 @@ func _process(_delta: float) -> void:
 		if _clouds:
 			_clouds.global_position = _camera.global_position
 		snowfall.global_position = _camera.global_position - _camera.global_basis.z * 14.0 + Vector3.UP * 6.0
+
+
+func _build_mist() -> void:
+	if _track == null or _data.mist_density <= 0.0:
+		return
+	if _mist == null:
+		_mist = ValleyFog.new()
+		_mist.name = "Mist"
+		add_child(_mist)
+	_mist.build(_track, sun.global_basis.z)
 
 
 ## A dome that travels with the camera, so the clouds never get closer.
@@ -131,12 +148,14 @@ func _environment(data: TrackData) -> Environment:
 	e.glow_intensity = 0.25
 	e.glow_hdr_threshold = 1.2
 
-	e.volumetric_fog_enabled = data.volumetric_density > 0.0 and quality != Settings.Quality.LOW
+	e.volumetric_fog_enabled = ValleyFog.is_native() and (data.volumetric_density > 0.0 or data.mist_density > 0.0)
 	e.volumetric_fog_density = data.volumetric_density
 	e.volumetric_fog_anisotropy = 0.6
 	# Without this, haze in overcast weather turns dark grey instead of white.
-	e.volumetric_fog_ambient_inject = 0.0 if data.floodlights else 0.8
-	e.volumetric_fog_length = 120.0
+	e.volumetric_fog_ambient_inject = 0.0 if data.floodlights else clampf(1.1 / data.ambient_energy, 0.8, 3.0)
+	e.volumetric_fog_length = 130.0
+	# At racing speed more than this leaves ghosts behind the trees.
+	e.volumetric_fog_temporal_reprojection_amount = 0.8
 	e.volumetric_fog_albedo = data.sky_horizon.lightened(0.4)
 	return e
 

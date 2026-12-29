@@ -7,6 +7,7 @@ extends Node3D
 const START_PAD := 40.0
 const RUNOUT := 160.0
 const ROW_STEP := 2.0
+const COLUMN_STEP := 1.75
 const CHUNK_ROWS := 60
 const HILLSIDE := 80.0          ## Terrain beyond each piste edge.
 const LAYER_TERRAIN := 1
@@ -21,6 +22,11 @@ var jump_marks := PackedFloat32Array()  ## Progress of each jump lip.
 var course := Course.new()      ## Gates, fast line and split points.
 var props: TrackProps
 var landmarks: Landmarks
+
+## What the fine snow around the skier needs to lie exactly on this terrain.
+var coarse_ground: ImageTexture
+var coarse_rows: ImageTexture
+var snow: ShaderMaterial
 
 var _noise := FastNoiseLite.new()
 var _base := PackedFloat32Array()  # Centreline height per metre of d.
@@ -111,6 +117,17 @@ func height_at(x: float, z: float) -> float:
 		h += (1.0 - absf(_noise.get_noise_2d(x * 1.6 + 500.0, z * 0.5))) * 0.9 * smoothstep(2.0, 14.0, e)
 		h += 0.35 * smoothstep(0.0, 3.0, e)  # Soft lip at the piste edge.
 	return h
+
+
+## Height of the snow (red) and position of the centreline (green) along the
+## course, one pixel per 2 metres, for the mist shaders.
+func valley_image() -> Image:
+	var count := _base.size() / 2
+	var values := PackedFloat32Array()
+	for i in count:
+		var d := i * 2.0 - START_PAD
+		values.append_array([_profile(d), center_x(d)])
+	return Image.create_from_data(count, 1, false, Image.FORMAT_RGF, values.to_byte_array())
 
 
 func center_x(d: float) -> float:
@@ -204,6 +221,12 @@ func _build_terrain(report: Callable) -> void:
 	var columns := _columns()
 	var rows := int((START_PAD + data.length + RUNOUT) / ROW_STEP)
 	var material := snow_material(data)
+	snow = material
+	var across := piste_columns()
+	var ground := PackedFloat32Array()
+	ground.resize(across * (rows + 1) * 4)
+	var lines := PackedFloat32Array()
+	lines.resize((rows + 1) * 4)
 	material.set_shader_parameter(&"ice", clampf((1.0 - data.grip) * 2.0, 0.0, 1.0))
 	material.set_shader_parameter(&"spindrift", data.spindrift)
 	material.set_shader_parameter(&"blue_lines", 1.0)
@@ -213,11 +236,22 @@ func _build_terrain(report: Callable) -> void:
 	var row := 0
 	while row < rows:
 		var last := mini(row + CHUNK_ROWS, rows)
-		_build_chunk(row, last, columns, material)
+		_build_chunk(row, last, columns, material, ground, lines)
 		row = last
 		if report.is_valid():
 			report.call(0.55 * row / rows)
 		await get_tree().process_frame
+	coarse_ground = _float_texture(ground, across, rows + 1)
+	coarse_rows = _float_texture(lines, rows + 1, 1)
+
+
+static func _float_texture(values: PackedFloat32Array, width: int, height: int) -> ImageTexture:
+	return ImageTexture.create_from_image(Image.create_from_data(width, height, false, Image.FORMAT_RGBAF, values.to_byte_array()))
+
+
+## How many terrain columns lie COLUMN_STEP apart, starting at the left edge.
+func piste_columns() -> int:
+	return int((data.half_width * 2.0 - 0.01) / COLUMN_STEP) + 1
 
 
 ## Distances of the blue lines across the piste: three before every jump and
@@ -243,7 +277,7 @@ func _columns() -> PackedFloat32Array:
 	u = -hw
 	while u < hw - 0.01:
 		c.append(u)
-		u += 1.75
+		u += COLUMN_STEP
 	u = hw
 	while u <= hw + HILLSIDE + 0.01:
 		c.append(u)
@@ -251,10 +285,13 @@ func _columns() -> PackedFloat32Array:
 	return c
 
 
-func _build_chunk(first: int, last: int, columns: PackedFloat32Array, material: Material) -> void:
+func _build_chunk(first: int, last: int, columns: PackedFloat32Array, material: Material,
+		ground: PackedFloat32Array, lines: PackedFloat32Array) -> void:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var w := columns.size()
+	var across := piste_columns()
+	var edge := columns.find(-data.half_width)
 	for r in range(first, last + 1):
 		var d := r * ROW_STEP - START_PAD
 		var cx := center_x(d)
@@ -262,10 +299,19 @@ func _build_chunk(first: int, last: int, columns: PackedFloat32Array, material: 
 		var edges := course.edges_at(progress)
 		var way := direction_at(progress)
 		var straight := Vector2(way.x, way.z).normalized().y * -1.0
-		for u in columns:
+		for part in 4:
+			lines[r * 4 + part] = [cx, edges.x, edges.y, straight][part]
+		for c in w:
+			var u := columns[c]
 			var x := cx + u
 			var p := Vector3(x, height_at(x, -d), -d)
-			st.set_normal(normal_at(p.x, p.z))
+			var normal := normal_at(p.x, p.z)
+			if c >= edge and c < edge + across:
+				var to := (r * across + c - edge) * 4
+				ground[to] = p.y
+				ground[to + 1] = normal.x
+				ground[to + 2] = normal.z
+			st.set_normal(normal)
 			st.set_uv(Vector2(u, d))
 			# Metres to the two blue lines, for the snow shader.
 			st.set_uv2(Vector2(u * straight - edges.x, u * straight - edges.y))
