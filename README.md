@@ -60,6 +60,33 @@ The racer jumps out of the hut and skates up to speed by itself; the numbers are
 | Wider, lower, closer view at speed, camera falling behind on acceleration, shake | `skiers/chase_camera.gd` |
 | Loose snow in the air and on the ground, fir twigs, earlier tracks | `skiers/speed_flecks.gd`, `track/track_props.gd`, `shaders/snow.gdshader` |
 
+## How the racer moves
+
+There are no animation files. `skiers/skier_visual.gd` runs every joint on
+springs that are fed by the skiing: `animate()` gets a `Motion` each tick.
+None of it changes the skiing itself.
+
+| Movement | Fed by | Where to tune |
+| --- | --- | --- |
+| Legs lead a turn, hips and shoulders follow | Edge angle | `_legs`, `_trunk` |
+| Knees fold between turns, over bumps and on landing | Push of the snow | `_squat`, `depth` |
+| Hands and poles swing on, reach forward into a new turn | Acceleration | `_hand_springs`, `_pole_springs`, `tap` |
+| Head turns to the next gate | Course | `Motion.look` |
+| Knees up and arms out in the air | Jump | `_air` |
+| Cheering, hanging the head, falling | End of the run | `Motion.cheer`, `sulk`, `tumble()` |
+
+A spring's first number is its speed, the second its damping: lower damping
+swings longer. `tests/motion_view.tscn` saves a sheet of 60 pictures of a
+made-up run: `godot --path . --resolution 480x480 res://tests/motion_view.tscn -- out=/tmp/motion.jpg every=10`
+
+## Colours
+
+The Colours page dresses the player: suit, panels, helmet, gloves and poles,
+boots, skis and skin. Choices are kept in `Game.player_colors` and saved with the
+racer. The choices on offer are `PAINT_COLORS` in `ui/main_menu.gd`. Rivals keep
+the colours of `data/competitors.gd`. The mesh's vertex colour (green) says which
+piece of equipment a point belongs to; `tools/build_racer_mesh.gd` writes it.
+
 ## Setting a course
 
 `track/course.gd` places the gates, works out the fast line and draws the blue

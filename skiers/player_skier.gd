@@ -49,6 +49,10 @@ var _cooldown := 0.0
 var _crouch := 0.0
 var _side_load := 0.0       ## Sideways m/s² right now, positive to the left.
 var _gust := FastNoiseLite.new()
+var _motion := SkierVisual.Motion.new()
+var _braking := 0.0
+var _done := 0.0            ## Seconds since the run ended.
+var _pleased := false       ## Crossed the finish line, rather than sent off.
 
 @onready var visual: SkierVisual = $Visual
 @onready var spray: SkiSpray = $Spray
@@ -99,6 +103,7 @@ func start_racing() -> void:
 func coast() -> void:
 	if mode == Mode.RACING:
 		mode = Mode.COASTING
+		_pleased = true
 
 
 func _physics_process(delta: float) -> void:
@@ -106,7 +111,7 @@ func _physics_process(delta: float) -> void:
 		Mode.WAITING:
 			run_clock = minf(run_clock + delta, 0.0) if run_clock > -5.0 else run_clock
 			var ready := SkierVisual.start_move(run_clock)
-			visual.pose(0.0, 0.42, ready.y, ready.z)
+			_show(delta, 0.0, 0.42, ready)
 		Mode.RACING, Mode.COASTING:
 			run_clock += delta
 			_ski(delta)
@@ -174,8 +179,42 @@ func _ski(delta: float) -> void:
 	else:
 		_ground_time = 0.0
 	var move := SkierVisual.start_move(run_clock)
-	visual.pose(SkierVisual.lean_for(_side_load) + move.x * (1.0 - absf(edge)),
-		tuck * (1.0 - 0.35 * minf(absf(edge), 1.0)), maxf(_crouch, move.y), move.z)
+	_braking = move_toward(_braking, braking if grounded else 0.0, delta * 4.0)
+	_show(delta, SkierVisual.lean_for(_side_load) + move.x * (1.0 - absf(edge)),
+		tuck * (1.0 - 0.35 * minf(absf(edge), 1.0)), Vector3(0.0, maxf(_crouch, move.y), move.z))
+
+
+## Hand the body what it needs to know. This never changes the skiing itself.
+func _show(delta: float, lean: float, how_low: float, start: Vector3) -> void:
+	var m := _motion
+	m.lean = lean
+	m.tuck = how_low
+	m.crouch = start.y
+	m.poling = start.z
+	m.speed = speed
+	m.brake = _braking
+	m.air = mode != Mode.WAITING and not is_on_floor()
+	m.rough = clampf(0.3 * strain + (0.7 if off_piste else 0.0), 0.0, 1.0)
+	m.look = _to_next_gate() if mode == Mode.RACING else 0.0
+	var up := velocity.normalized().cross(basis.x) * -1.0 if m.air and speed > 5.0 else _normal
+	m.ground = (basis.inverse() * up).normalized()
+	if mode == Mode.COASTING:
+		_done += delta
+		var shown := smoothstep(0.5, 1.2, _done) * smoothstep(20.0, 14.0, speed)
+		m.cheer = shown * smoothstep(5.5, 4.5, _done) if _pleased else 0.0
+		m.sulk = 0.0 if _pleased else shown
+		m.crouch += 0.25 * m.cheer * maxf(sin(_done * 9.0), 0.0)
+	visual.animate(delta, m)
+
+
+## Radians from the skis to the middle of the next gate, positive to the left.
+func _to_next_gate() -> float:
+	var s := track.progress_of(global_position)
+	for gate in track.course.gates:
+		if gate.s > s + 6.0:
+			var to := track.point_at(gate.s, (gate.left + gate.right) * 0.5) - global_position
+			return angle_difference(_yaw, atan2(-to.x, -to.z))
+	return 0.0
 
 
 func _ground_move(delta: float, braking: float, pushing: bool) -> void:

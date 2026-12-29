@@ -7,6 +7,13 @@ const SINGLE_PHOTO := preload("res://ui/art/single.jpg")
 const TRIAL_PHOTO := preload("res://ui/art/trial.jpg")
 const COMPETITION_PHOTO := preload("res://ui/art/competition.jpg")
 
+const PAINT_COLORS: Array[Color] = [
+	Color("ff5a1f"), Color("e0162b"), Color("8f1024"), Color("ff4f9a"), Color("8a35d6"), Color("3a2a9c"),
+	Color("1553d8"), Color("22a8f0"), Color("10c4b5"), Color("0c7a44"), Color("5fc92a"), Color("d3ec1e"),
+	Color("ffcf1a"), Color("b5793a"), Color("f4f6f8"), Color("98a3ae"), Color("2a2125"), Color("10131a")]
+const SKIN_COLORS: Array[Color] = [
+	Color(1.08, 1.06, 1.04), Color(1.0, 1.0, 1.0), Color(0.92, 0.86, 0.80), Color(0.72, 0.62, 0.55), Color(0.48, 0.40, 0.36)]
+
 var _photo: PhotoRect
 var _shade: TextureRect
 var _margin := MarginContainer.new()
@@ -43,6 +50,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _open(page: Callable) -> void:
 	_page = page
+	_photo.modulate = Color.WHITE
 	for child in _margin.get_children():
 		_margin.remove_child(child)
 		child.queue_free()
@@ -92,6 +100,7 @@ func _home() -> void:
 	var bottom := Look.columns(8)
 	rows.add_child(bottom)
 	bottom.add_child(Look.button("Racer", _open.bind(_racer), false, 25))
+	bottom.add_child(Look.button("Colours", _open.bind(_colors), false, 25))
 	bottom.add_child(Look.button("Settings", _open.bind(_settings), false, 25))
 	if not Settings.web:
 		bottom.add_child(Look.button("Quit", func() -> void: get_tree().quit(), false, 25))
@@ -336,6 +345,106 @@ func _racer() -> void:
 		grid.add_child(b)
 	paint.call()
 	Look.focus(buttons[0])
+
+
+## Dress your racer. What you see is the real model, so it is what you ski with.
+func _colors() -> void:
+	_show_photo(HOME_PHOTO)
+	_photo.modulate = Color(0.34, 0.38, 0.46)  # So the racer on show stands out.
+	var narrow := Settings.narrow
+	var tight := not narrow and get_viewport_rect().size.y < 800.0
+	var rows := Look.rows(12)
+	_margin.add_child(rows)
+	rows.add_child(_header("Colours", "Pick a part, then a colour. Drag the racer to turn around."))
+	var middle: BoxContainer = VBoxContainer.new() if narrow else HBoxContainer.new()
+	middle.add_theme_constant_override(&"separation", 24)
+	middle.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	rows.add_child(middle)
+	var preview := RacerPreview.new()
+	var form := Look.rows(8 if tight else 14)
+	form.alignment = BoxContainer.ALIGNMENT_CENTER
+	form.custom_minimum_size.x = 0.0 if narrow else 640.0
+	if narrow:
+		middle.add_child(preview)
+		middle.add_child(form)
+	else:
+		middle.add_child(form)
+		middle.add_child(preview)
+
+	var side := 60.0 if tight else 74.0
+	var parts := GridContainer.new()
+	parts.columns = 4
+	form.add_child(parts)
+	var swatches := GridContainer.new()
+	swatches.columns = 9
+	form.add_child(swatches)
+	var part_buttons: Array[Button] = []
+	var chosen := [SkierVisual.PARTS[0]]
+	# Declared before use, because the swatches call it and it makes the swatches.
+	var show_part := [Callable()]
+	show_part[0] = func() -> void:
+		for i in part_buttons.size():
+			Look.tint(part_buttons[i], Look.GATE if SkierVisual.PARTS[i] == chosen[0] else Color(Look.NIGHT, 0.78))
+		for old in swatches.get_children():
+			swatches.remove_child(old)
+			old.queue_free()
+		for color: Color in SKIN_COLORS if chosen[0] == &"skin" else PAINT_COLORS:
+			# Skin colours multiply the painted face, so show about what comes out.
+			var shown: Color = color * Color(0.80, 0.60, 0.48) if chosen[0] == &"skin" else color
+			var now: Color = Game.player_colors[chosen[0]]
+			var s := _swatch(shown, now.is_equal_approx(color), side)
+			swatches.add_child(s)
+			s.pressed.connect(func() -> void:
+				Game.player_colors[chosen[0]] = color
+				Game.save_racer()
+				preview.racer.dress(Game.player_colors)
+				for other: Button in swatches.get_children():
+					_mark(other, other == s))
+	for part in SkierVisual.PARTS:
+		var b := Look.button(String(part).capitalize(), func() -> void:
+			chosen[0] = part
+			show_part[0].call(), false, 25)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.custom_minimum_size.y = 54
+		part_buttons.append(b)
+		parts.add_child(b)
+	show_part[0].call()
+
+	var foot := Look.columns(10)
+	form.add_child(foot)
+	var dress := func() -> void:
+		Game.save_racer()
+		preview.racer.dress(Game.player_colors)
+		show_part[0].call()
+	foot.add_child(Look.button("Surprise me", func() -> void:
+		var picks := PAINT_COLORS.duplicate()
+		picks.shuffle()
+		# Two colours and a dark or light one look like a team. Seven do not.
+		Game.player_colors.merge({&"suit": picks[0], &"panels": picks[1], &"helmet": picks[randi() % 2],
+			&"gloves": picks[randi() % 2], &"boots": picks[2], &"skis": picks[randi() % 3]}, true)
+		dress.call(), false, 25))
+	foot.add_child(Look.button("Original", func() -> void:
+		Game.player_colors = Game.DEFAULT_COLORS.duplicate()
+		dress.call(), false, 25))
+	Look.focus(part_buttons[0])
+
+
+func _swatch(color: Color, on: bool, side: float) -> Button:
+	var b := Button.new()
+	b.custom_minimum_size = Vector2(side, side * 0.78)
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b.set_meta(&"color", color)
+	Look.wire(b, false)
+	_mark(b, on)
+	return b
+
+
+func _mark(b: Button, on: bool) -> void:
+	for state: StringName in [&"normal", &"hover", &"pressed", &"hover_pressed"]:
+		var box := Look.slab(b.get_meta(&"color"))
+		box.border_color = Look.SNOW if on else Color(Look.SNOW, 0.8 if state == &"hover" else 0.18)
+		box.set_border_width_all(6 if on else 2)
+		b.add_theme_stylebox_override(state, box)
 
 
 func _settings() -> void:

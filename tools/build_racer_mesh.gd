@@ -20,8 +20,8 @@ func _initialize() -> void:
 			a[Mesh.ARRAY_TEX_UV2] = _vec2(d.uv2)
 		if d.has("face"):
 			var colors := PackedColorArray()
-			for f: float in d.face:
-				colors.append(Color(f, 0, 0))
+			for i in d.face.size():
+				colors.append(Color(d.face[i], _part(bones.names[int(d.bi[i * 4])], d.v[i * 3 + 1], d.v[i * 3 + 2]) / 8.0, 0))
 			a[Mesh.ARRAY_COLOR] = colors
 		a[Mesh.ARRAY_BONES] = PackedInt32Array(d.bi)
 		a[Mesh.ARRAY_WEIGHTS] = PackedFloat32Array(d.bw)
@@ -35,6 +35,16 @@ func _initialize() -> void:
 		print(mesh.get_surface_name(s), " lods ", sizes)
 	print(ResourceSaver.save(mesh.get_mesh(), "res://assets/skier/racer.res", ResourceSaver.FLAG_COMPRESS))
 	quit()
+
+
+## Which piece of equipment a point belongs to, so each can have its own colour.
+## The numbers are the order of part_colors in racer_gear.gdshader.
+func _part(bone: String, y: float, z: float) -> int:
+	if bone.begins_with("foot"):
+		return 3 if y < 0.030 or absf(z) > 0.30 else 2  # Ski or boot.
+	if bone.begins_with("shin"):
+		return 2
+	return 0 if bone in ["head", "chest"] else 1  # Helmet, or gloves and poles.
 
 
 func _vec3(f: Array) -> PackedVector3Array:

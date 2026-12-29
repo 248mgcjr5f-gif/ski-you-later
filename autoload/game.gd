@@ -26,11 +26,17 @@ const TUNING := {
 	Difficulty.HARD: {"cpu": 1.0, "crash_speed": 7.5, "gate_penalty": 0.0},
 }
 
+const DEFAULT_COLORS := {
+	&"suit": Color("ff5a1f"), &"panels": Color("2a2125"), &"helmet": Color("ff5a1f"), &"gloves": Color("ff5a1f"),
+	&"boots": Color("ff5a1f"), &"skis": Color("ff5a1f"), &"skin": Color.WHITE,
+}
+
 var track_index := 0
 var difficulty := Difficulty.NORMAL
 var player_name := "You"
 var player_country := "Austria"
 var player_code := "AUT"
+var player_colors := DEFAULT_COLORS.duplicate()  ## SkierVisual.PARTS -> Color.
 var session: Session              ## Null in the menu.
 
 var _save := ConfigFile.new()
@@ -52,6 +58,9 @@ func use_save(path: String, empty := false) -> void:
 	player_country = _save.get_value("racer", "country", player_country)
 	player_code = _save.get_value("racer", "code", player_code)
 	difficulty = _save.get_value("racer", "difficulty", difficulty)
+	var saved: Dictionary = _save.get_value("racer", "colors", {})
+	for part: StringName in DEFAULT_COLORS:
+		player_colors[part] = saved.get(String(part), DEFAULT_COLORS[part])
 
 
 func current_track() -> TrackData:
@@ -71,6 +80,10 @@ func save_racer() -> void:
 	_save.set_value("racer", "country", player_country)
 	_save.set_value("racer", "code", player_code)
 	_save.set_value("racer", "difficulty", difficulty)
+	var colors := {}
+	for part: StringName in player_colors:
+		colors[String(part)] = player_colors[part]
+	_save.set_value("racer", "colors", colors)
 	_save.save(_path)
 
 

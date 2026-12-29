@@ -5,9 +5,10 @@ render_mode sss_mode_skin;
 #include "res://shaders/skin_relief.gdshaderinc"
 
 // Helmet, goggles, face, gloves, boots, bindings, skis and poles.
-// Colour alpha marks the parts that take the team colour.
+// Colour alpha marks the paint that can be changed, and the vertex colour says
+// whose it is: helmet, gloves and poles, boots, skis.
 
-uniform vec3 team_color : source_color = vec3(1.0, 0.35, 0.12);
+uniform vec3 part_colors[4] : source_color;
 uniform vec3 skin_tone : source_color = vec3(1.0);
 uniform float scatter : hint_range(0.0, 1.0) = 1.0;
 uniform sampler2D color_map : source_color, filter_linear_mipmap_anisotropic;
@@ -17,9 +18,11 @@ uniform sampler2D depth_map : filter_linear_mipmap;
 uniform float relief_depth = 0.0024;  // In texture widths.
 
 varying float skin;
+varying flat vec3 paint;
 
 void vertex() {
 	skin = COLOR.r;
+	paint = part_colors[clamp(int(COLOR.g * 8.0 + 0.5), 0, 3)];
 }
 
 void fragment() {
@@ -30,7 +33,7 @@ void fragment() {
 	// Alpha is stored from 0.25 up, so image compression keeps the colour under it.
 	color.a = clamp((color.a - 0.25) / 0.75, 0.0, 1.0);
 	detail.a = clamp((detail.a - 0.25) / 0.75, 0.0, 1.0);
-	ALBEDO = color.rgb * mix(vec3(1.0), team_color, color.a) * mix(vec3(1.0), skin_tone, skin);
+	ALBEDO = color.rgb * mix(vec3(1.0), paint, color.a) * mix(vec3(1.0), skin_tone, skin);
 	NORMAL_MAP = vec3(detail.rg, 1.0);
 	ROUGHNESS = detail.b;
 	METALLIC = detail.a;

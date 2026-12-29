@@ -15,6 +15,7 @@ var _camera := Camera3D.new()
 var _cup: MeshInstance3D
 var _stage := Node3D.new()
 var _racers: Array[SkierVisual] = []
+var _motion := SkierVisual.Motion.new()
 var _time := 0.0
 var _place := 0
 
@@ -70,9 +71,14 @@ func _build_stage() -> void:
 		_stage.add_child(number)
 		var row := table[i]
 		var visual := SkierVisual.new()
-		_stage.add_child(visual)
+		# A racer moves itself about its parent, so the parent stands on the block.
+		var place := Node3D.new()
+		place.position = BLOCKS[i]
+		_stage.add_child(place)
+		place.add_child(visual)
 		visual.build(_suit_of(row), row.bib)
-		visual.position = BLOCKS[i]
+		if row.is_player:
+			visual.dress(Game.player_colors)
 		_racers.append(visual)
 	if _place >= 1 and _place <= 3:
 		_cup = Cup.build_mesh(_place)
@@ -96,7 +102,7 @@ func _build_stage() -> void:
 
 func _suit_of(row: Dictionary) -> Color:
 	if row.is_player:
-		return Color("ff5a1f")
+		return Game.player_colors[&"suit"]
 	for r in Competitors.ROSTER:
 		if r.name == row.name:
 			return r.color
@@ -141,7 +147,12 @@ func _process(delta: float) -> void:
 	for i in _racers.size():
 		# The winner cannot stand still.
 		var bounce := absf(sin(_time * 3.4)) if i == 0 else absf(sin(_time * 2.2 + i)) * 0.4
-		_racers[i].pose(0.0, -0.05, 0.35 * (1.0 - bounce), 0.6 + 0.4 * bounce)
+		_motion.tuck = -0.05
+		_motion.crouch = 0.35 * (1.0 - bounce)
+		_motion.lean = 0.05 * sin(_time * 1.7 + i * 2.0)
+		_motion.cheer = 1.0 if i == 0 else smoothstep(-0.2, 0.5, sin(_time * 0.8 + i * 2.0))
+		_motion.look = 0.25 * sin(_time * 0.9 + i)
+		_racers[i].animate(delta, _motion)
 	_move_camera()
 
 

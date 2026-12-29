@@ -3,7 +3,7 @@ extends Node
 ## Run: godot --path . --resolution 1600x900 res://tests/menu_tour.tscn -- out=/tmp narrow=0 only=home,courses
 ## Uses its own save file, so your records and cups stay as they are.
 
-const PAGES: Array[String] = ["home", "courses", "trials", "cup_new", "cup_half", "racer", "settings", "loading",
+const PAGES: Array[String] = ["home", "courses", "trials", "cup_new", "cup_half", "racer", "colors", "settings", "loading",
 	"run1", "run3", "trial", "record", "race", "standings", "pause", "ceremony1", "ceremony5"]
 
 var _args := {"out": "/tmp", "narrow": "0", "only": "", "size": ""}
@@ -20,6 +20,8 @@ func _ready() -> void:
 		get_window().content_scale_size = Vector2i(int(s[0]), int(s[1]))
 	Game.use_save("user://menu_tour.cfg", true)
 	Game.player_name = "Anthony"
+	Game.player_colors.merge({&"suit": Color("1553d8"), &"panels": Color("10131a"), &"helmet": Color("ffcf1a"),
+		&"gloves": Color("f4f6f8"), &"boots": Color("ffcf1a"), &"skis": Color("e0162b")}, true)
 	var wanted: PackedStringArray = _args.only.split(",", false)
 	for page in PAGES:
 		if wanted.is_empty() or page in wanted:
@@ -38,7 +40,7 @@ func _ready() -> void:
 func _show(page: String) -> void:
 	Game.track_index = 0
 	match page:
-		"home", "courses", "trials", "cup_new", "cup_half", "racer", "settings":
+		"home", "courses", "trials", "cup_new", "cup_half", "racer", "colors", "settings":
 			if page == "cup_half":
 				_play(2, 2, 3)
 				Game.save_competition()
@@ -53,6 +55,7 @@ func _show(page: String) -> void:
 					menu._choose(Session.Mode.TRIAL)
 				"cup_new", "cup_half": menu._open(menu._competition)
 				"racer": menu._open(menu._racer)
+				"colors": menu._open(menu._colors)
 				"settings": menu._open(menu._settings)
 		"loading":
 			Game.track_index = 6

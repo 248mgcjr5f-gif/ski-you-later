@@ -62,7 +62,8 @@ func _set_up() -> void:
 	add_child(_burst)
 	_snow.setup(track)
 	add_child(_flecks)
-	player.visual.build(Color("ff5a1f"), Session.PLAYER_BIB)
+	player.visual.build(Game.player_colors[&"suit"], Session.PLAYER_BIB)
+	player.visual.dress(Game.player_colors)
 	player.crash_speed = tuning.crash_speed
 	player.place(track, track.start_progress - 1.0, 0.0)
 	camera.follow(player)
