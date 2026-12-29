@@ -224,6 +224,9 @@ Splits: `track/track_mood.gd`. Atlas size per quality: `autoload/settings.gd`.
 
 ## Browser version
 
+https://248mgcjr5f-gif.github.io/ski-you-later/ serves the root of the `gh-pages`
+branch. After a new web export, copy its files there and push; GitHub does the rest.
+
 The same project also runs in a browser. There it uses the Compatibility
 renderer, so it has no volumetric fog, no subsurface scattering and simpler
 shadows. The desktop version still uses Forward+.
