@@ -120,7 +120,7 @@ the sun to give them a shadow. Shared code: `shaders/relief.gdshaderinc`.
 | Ski tracks | Rounded channel worked out in the shader | `depth` in `ski_groove.gdshader` |
 | Firs | Three tries, darker between the branches | `crown_depth` in `tree_card.gdshader` |
 | Racers | Three tries, a few millimetres | `relief_depth` in `racer_suit.gdshader` and `racer_gear.gdshader` |
-| Mountains | Only shading and where snow stays: too far away for more | `mountain.gdshader` |
+| Mountains | Slopes from the erosion map, shading only: too far away for more | `mountain.gdshader` |
 | Birches, spectators | Height worked out in the shader, light only | `birch.gdshader`, `crowd.gdshader` |
 
 Flags, nets, boards, poles, steel and ice are left flat, as they are in real life.
@@ -173,9 +173,17 @@ and crashes. Strengths are set in `race/race.gd`, at each call of `_throw_snow()
 
 ## Mountains
 
-Roughness comes from the photographed rock (alpha of `rock.png` and `strata.png`,
-packed by `tools/depth/pack_rough.py`), with ice in the gullies and wind-packed
-snow. Tuning: the block "Roughness" in `mountain.gdshader`.
+The far mountains are one landscape of 8 by 8 km, grown by an erosion simulation
+(`tools/mountains/make_mountains.py`): rock rises while water cuts it away. Every
+course looks at another side of it, set by `terrain_seed`.
+
+- `TrackProps._build_backdrop()` cuts the mesh from it. `HEIGHT`, `RISE` and `DEPTH`
+  there set how high and how close the peaks stand.
+- `shaders/mountain.gdshader` adds the finer gullies, snow where it is not too
+  steep, forest below `tree_line`, and the shadows peaks throw on each other.
+- `haze` is the air in front of them. More of it makes them paler, so go easy.
+- Roughness comes from the photographed rock (alpha of `rock.png` and `strata.png`,
+  packed by `tools/depth/pack_rough.py`), with ice in the gullies.
 
 ## Minimap
 

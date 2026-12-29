@@ -122,10 +122,10 @@ func _polar_fjord() -> void:
 		m.set_shader_parameter(&"noise", texture)
 		m.set_shader_parameter(&"brightness", 1.8 - band * 0.4)
 		var curtain := MeshInstance3D.new()
-		curtain.mesh = _curtain(3200.0, 900.0, 120.0 + 40.0 * band, band * 2.1)
+		curtain.mesh = _curtain(7000.0, 2000.0, 260.0 + 90.0 * band, band * 2.1)
 		curtain.material_override = m
 		curtain.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		curtain.position = middle + Vector3(-150.0 + band * 260.0, 130.0 + band * 110.0, -1300.0 - band * 350.0)
+		curtain.position = middle + Vector3(-330.0 + band * 570.0, 290.0 + band * 240.0, -3000.0 - band * 350.0)
 		add_child(curtain)
 	var red := TrackProps._building(TrackProps.Pattern.BOARDS, Color(0.55, 0.08, 0.06), 0.06)
 	for i in 8:

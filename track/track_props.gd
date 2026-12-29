@@ -471,50 +471,66 @@ func _place_frozen_lake() -> void:
 	lake.setup(Vector2(_track.data.half_width * 2.0, 90.0))
 
 
-## A ring of peaks far outside the course. Rings are close together near the
-## course and wider apart in the distance, where nobody can tell.
+## A ring of peaks far outside the course, cut from one eroded landscape that is
+## turned another way for every course. Rings are close together near the course
+## and wider apart in the distance, where nobody can tell.
 func _build_backdrop() -> void:
-	const SEGMENTS := 400
-	const RINGS := 34
+	const SEGMENTS := 640
+	const RINGS := 60
+	const TILE := 8192.0
+	const HEIGHT := 1250.0
+	const DEPTH := 3400.0
+	const RISE := 1100.0              # Metres from the first ring to full height.
 	var d := _track.data
-	var ridges := FastNoiseLite.new()
-	ridges.seed = d.terrain_seed + 99
-	ridges.fractal_type = FastNoiseLite.FRACTAL_RIDGED
-	ridges.fractal_octaves = 6
-	ridges.fractal_gain = 0.40
-	ridges.frequency = 0.00052
-	ridges.domain_warp_enabled = true
-	ridges.domain_warp_amplitude = 260.0
-	ridges.domain_warp_frequency = 0.0009
-	var massif := FastNoiseLite.new()
-	massif.seed = d.terrain_seed + 7
-	massif.frequency = 0.00035
+	var picture: Image = preload("res://assets/tex/mountain_height.png").get_image()
+	picture.convert(Image.FORMAT_RGB8)
+	var bytes := picture.get_data()
+	var wide := picture.get_width()
 	var center := _track.point_at(lerpf(_track.start_progress, _track.finish_progress, 0.5))
-	var base := _track.point_at(_track.finish_progress).y - 60.0
+	center.y = _track.point_at(_track.finish_progress).y - 60.0
 	var reach := d.length * 0.5 + 480.0
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = d.terrain_seed
+	var turned := Vector2.from_angle(rng.randf() * TAU)
+	var shift := Vector2(rng.randf(), rng.randf())
+
+	var verts := PackedVector3Array()
 	for r in RINGS:
-		var out := float(r) / (RINGS - 1)
-		var radius := reach + 3400.0 * pow(out, 1.35)
+		var radius := reach + DEPTH * pow(float(r) / (RINGS - 1), 1.35)
+		var rise := smoothstep(0.0, RISE, radius - reach) * HEIGHT
 		for i in SEGMENTS + 1:
 			var a := TAU * (i % SEGMENTS) / SEGMENTS
-			var p := Vector3(cos(a) * radius, 0, sin(a) * radius)
-			var crest := maxf(0.0, ridges.get_noise_2d(p.x, p.z) * 0.5 + 0.5)
-			var bulk := 0.55 + 0.75 * smoothstep(-0.4, 0.5, massif.get_noise_2d(p.x, p.z))
-			p.y = base + smoothstep(0.0, 0.42, out) * (90.0 + 1050.0 * pow(crest, 1.5) * bulk * lerpf(0.55, 1.35, out))
-			st.add_vertex(p + Vector3(center.x, 0, center.z))
+			var x := cos(a) * radius
+			var z := sin(a) * radius
+			# Height between four pixels. Red is the coarse part, green the fine.
+			var u := fposmod((x * turned.x - z * turned.y) / TILE + shift.x, 1.0) * wide - 0.5
+			var v := fposmod((x * turned.y + z * turned.x) / TILE + shift.y, 1.0) * wide - 0.5
+			var u0 := floori(u)
+			var v0 := floori(v)
+			var top := (posmod(v0, wide) * wide + posmod(u0, wide)) * 3
+			var top_next := (posmod(v0, wide) * wide + posmod(u0 + 1, wide)) * 3
+			var low := (posmod(v0 + 1, wide) * wide + posmod(u0, wide)) * 3
+			var low_next := (posmod(v0 + 1, wide) * wide + posmod(u0 + 1, wide)) * 3
+			var h := lerpf(
+				lerpf(bytes[top] * 256 + bytes[top + 1], bytes[top_next] * 256 + bytes[top_next + 1], u - u0),
+				lerpf(bytes[low] * 256 + bytes[low + 1], bytes[low_next] * 256 + bytes[low_next + 1], u - u0), v - v0) / 65535.0
+			verts.append(center + Vector3(x, h * rise, z))
 	# The valley floor inside the first ring, seen from courses along a ridge.
-	st.add_vertex(Vector3(center.x, base, center.z))
+	verts.append(center)
+	var indices := PackedInt32Array()
 	for i in SEGMENTS:
-		for k: int in [RINGS * (SEGMENTS + 1), i, i + 1]:
-			st.add_index(k)
+		indices.append_array([RINGS * (SEGMENTS + 1), i, i + 1])
 	for r in RINGS - 1:
 		for i in SEGMENTS:
 			var a := r * (SEGMENTS + 1) + i
 			var b := a + SEGMENTS + 1
-			for k: int in [a, b, a + 1, a + 1, b, b + 1]:
-				st.add_index(k)
+			indices.append_array([a, b, a + 1, a + 1, b, b + 1])
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for p in verts:
+		st.add_vertex(p)
+	for i in indices:
+		st.add_index(i)
 	st.generate_normals()
 	var mi := MeshInstance3D.new()
 	mi.name = "Backdrop"
@@ -525,11 +541,20 @@ func _build_backdrop() -> void:
 	m.set_shader_parameter(&"snow_tint", d.snow_tint)
 	m.set_shader_parameter(&"rock_color", d.rock_color)
 	m.set_shader_parameter(&"rock_detail_map", Track.rock_texture(d))
-	m.set_shader_parameter(&"depth_map", preload("res://assets/tex/ground_depth.png"))
-	m.set_shader_parameter(&"rock_channel", Track.rock_channel(d))
+	m.set_shader_parameter(&"bedded", 1.0 if d.layered_rock else 0.0)
 	m.set_shader_parameter(&"variation", Track._noise_texture(0.008, false))
+	m.set_shader_parameter(&"detail", preload("res://assets/tex/mountain_detail.png"))
+	m.set_shader_parameter(&"heights", preload("res://assets/tex/mountain_height.png"))
+	m.set_shader_parameter(&"middle", center)
+	m.set_shader_parameter(&"shape", Vector4(reach, RISE, HEIGHT, 0.0))
+	m.set_shader_parameter(&"turn", Vector4(turned.x, turned.y, shift.x, shift.y))
+	m.set_shader_parameter(&"tile", TILE)
+	m.set_shader_parameter(&"haze_color", d.sky_horizon.lerp(d.sky_top, 0.65 if d.floodlights else 0.3))
+	# The browser's renderer shows the same haze much paler.
+	var clear := 1.0 if RenderingServer.get_current_rendering_method() == "forward_plus" else 0.45
+	m.set_shader_parameter(&"haze", (0.00003 + d.fog_density * 0.18) * clear)
 	if d.tree_line > 0.0:
-		m.set_shader_parameter(&"tree_line", base + 60.0 + d.tree_line)
+		m.set_shader_parameter(&"tree_line", center.y + 60.0 + d.tree_line)
 	mi.material_override = m
 	add_child(mi)
 

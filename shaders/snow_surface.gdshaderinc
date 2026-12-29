@@ -240,14 +240,18 @@ void fragment() {
 	float rock_tone = 1.0;
 	float rock_high = 0.5;
 	float rock_rough = 0.7;
+	float ragged = small;
 	if (piste < 1.0 && n.y < snow_hold + 0.35) {
 		rock_high = rock_height(depth_map, rock_channel, p, n, rock_scale, rock_mip);
 		rock_detail(rock_detail_map, p, dx, dy, n, rock_scale, rock_bump, rock_tone, rock_rough);
+		// Seen from the side, or the edge of the snow is drawn out into streaks.
+		vec2 face = abs(n.x) > abs(n.z) ? world_pos.zy : world_pos.xy;
+		ragged = texture(variation, face * vec2(0.05, 0.13)).r * 0.6 + texture(variation, face * vec2(0.21, 0.37)).r * 0.4;
 	}
 
 	// Rock shows through where the slope is too steep to hold snow. Snow stays
 	// longest in the deep parts of the rock.
-	float hold = n.y + (small - 0.5) * 0.25 + (0.5 - rock_high) * 0.30;
+	float hold = n.y + (ragged - 0.5) * 0.34 + (0.5 - rock_high) * 0.34;
 	float rock = (1.0 - smoothstep(snow_hold - 0.06, snow_hold + 0.06, hold)) * (1.0 - piste);
 
 	// Groomer corduroy: ridges running down the piste, faded out before
@@ -293,7 +297,7 @@ void fragment() {
 
 	// Rock in noisy horizontal beds, with the photographed grain on top.
 	float bed = texture(variation, vec2((world_pos.x + world_pos.z) * 0.006, world_pos.y * 0.055)).r;
-	vec3 stone = rock_color * mix(0.6, 1.3, smoothstep(0.25, 0.75, bed)) * rock_tone * rock_tone;
+	vec3 stone = rock_color * mix(0.42, 0.95, smoothstep(0.25, 0.75, bed)) * rock_tone * rock_tone;
 	ALBEDO = clamp(mix(snow, stone, rock * (1.0 - blow * 0.5)), 0.0, 1.0);
 
 	vec3 snow_bump = vec3(lumps.x + cos(course_at.x * 52.0) * ribs * 0.22 * mix(0.2, 1.0, smoothstep(0.15, 0.6, dot(sun_direction, n))), 0.0, -lumps.y) * (1.0 - blow * 0.7);
@@ -323,7 +327,8 @@ void fragment() {
 }
 
 void light() {
-	vec3 reach = vec3(0.10, 0.22, 0.42) * scatter * snowy;
+	// Kept small: on a whole hillside more than this turns the shade bright blue.
+	vec3 reach = vec3(0.08, 0.13, 0.19) * scatter * snowy;
 	float lit_part = ATTENUATION * (LIGHT_IS_DIRECTIONAL ? relief_sun * cloud_sun : 1.0);
 	vec3 lit = scatter_shadow(lit_part, reach) * LIGHT_COLOR;
 	DIFFUSE_LIGHT += scatter_diffuse(dot(NORMAL, LIGHT), reach) * lit / PI;
