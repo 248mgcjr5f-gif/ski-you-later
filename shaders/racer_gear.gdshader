@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode sss_mode_skin;
 
 #include "res://shaders/scatter_light.gdshaderinc"
+#include "res://shaders/skin_relief.gdshaderinc"
 
 // Helmet, goggles, face, gloves, boots, bindings, skis and poles.
 // Colour alpha marks the parts that take the team colour.
@@ -12,6 +13,9 @@ uniform float scatter : hint_range(0.0, 1.0) = 1.0;
 uniform sampler2D color_map : source_color, filter_linear_mipmap_anisotropic;
 uniform sampler2D detail_map : filter_linear_mipmap_anisotropic;
 
+uniform sampler2D depth_map : filter_linear_mipmap;
+uniform float relief_depth = 0.0024;  // In texture widths.
+
 varying float skin;
 
 void vertex() {
@@ -19,8 +23,10 @@ void vertex() {
 }
 
 void fragment() {
-	vec4 color = texture(color_map, UV);
-	vec4 detail = texture(detail_map, UV);
+	vec2 uv = skin_relief(depth_map, vec3(0.0, 1.0, 0.0), UV, TANGENT, BINORMAL, NORMAL, VIEW, relief_depth * (1.0 - skin));
+	float high = texture(depth_map, uv).g;
+	vec4 color = texture(color_map, uv);
+	vec4 detail = texture(detail_map, uv);
 	// Alpha is stored from 0.25 up, so image compression keeps the colour under it.
 	color.a = clamp((color.a - 0.25) / 0.75, 0.0, 1.0);
 	detail.a = clamp((detail.a - 0.25) / 0.75, 0.0, 1.0);
@@ -29,6 +35,7 @@ void fragment() {
 	ROUGHNESS = detail.b;
 	METALLIC = detail.a;
 	SPECULAR = 0.5;
+	AO = mix(mix(0.5, 1.0, smoothstep(0.2, 0.5, high)), 1.0, skin);
 	SSS_STRENGTH = 0.45 * skin * scatter;
 }
 

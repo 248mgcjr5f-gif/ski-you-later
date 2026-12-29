@@ -4,6 +4,8 @@ extends Node3D
 ## Everything repeated is a MultiMesh. Only hazards the player can reach get
 ## a collider, and each collider is slightly smaller than what you see.
 
+enum Pattern { BOARDS, STONE, SHINGLES }
+
 const HAZARD_GROUP := &"hazard"
 const TREE_CHUNK := 150.0
 const CROWD_SHADER := preload("res://shaders/crowd.gdshader")
@@ -518,6 +520,8 @@ func _build_backdrop() -> void:
 	m.set_shader_parameter(&"snow_tint", d.snow_tint)
 	m.set_shader_parameter(&"rock_color", d.rock_color)
 	m.set_shader_parameter(&"rock_detail_map", Track.rock_texture(d))
+	m.set_shader_parameter(&"depth_map", preload("res://assets/tex/ground_depth.png"))
+	m.set_shader_parameter(&"rock_channel", Track.rock_channel(d))
 	m.set_shader_parameter(&"variation", Track._noise_texture(0.008, false))
 	if d.tree_line > 0.0:
 		m.set_shader_parameter(&"tree_line", base + 60.0 + d.tree_line)
@@ -588,6 +592,20 @@ static func _material(color: Color, roughness := 0.8, glow := 0.0) -> StandardMa
 	return m
 
 
+## Walls, roofs and posts whose boards, stones or shingles have real depth.
+static func _building(pattern: Pattern, color: Color, depth := 0.05, round_radius := 0.0) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://shaders/building.gdshader")
+	m.set_shader_parameter(&"depth_map", preload("res://assets/tex/building_depth.png"))
+	m.set_shader_parameter(&"color", color)
+	m.set_shader_parameter(&"channel", [Vector3(1, 0, 0), Vector3(0, 1, 0), Vector3(0, 0, 1)][pattern])
+	m.set_shader_parameter(&"depth", depth)
+	m.set_shader_parameter(&"round_radius", round_radius)
+	# Boards run up a post, not round it.
+	m.set_shader_parameter(&"turned", 1.0 if round_radius > 0.0 and pattern == Pattern.BOARDS else 0.0)
+	return m
+
+
 static func _merge(parts: Array) -> ArrayMesh:
 	# Each part is [PrimitiveMesh, Transform3D, Material]; one surface per part.
 	var out := ArrayMesh.new()
@@ -619,6 +637,7 @@ static func _fir_mesh(kind: int) -> ArrayMesh:
 	m.shader = preload("res://shaders/tree_card.gdshader")
 	m.set_shader_parameter(&"albedo_map", preload("res://assets/tex/fir.png"))
 	m.set_shader_parameter(&"normal_map", preload("res://assets/tex/fir_normal.png"))
+	m.set_shader_parameter(&"depth_map", preload("res://assets/tex/fir_depth.png"))
 	st.set_material(m)
 	return st.commit()
 

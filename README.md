@@ -107,6 +107,29 @@ Graphics start on Medium. Change them under Settings in the menu or pause screen
 
 Tested by script on Linux in Godot 4.8-stable. Not yet played by hand, and not profiled on a real GPU.
 
+## Depth maps
+
+White is high, black is deep. The shaders walk along the view ray until it dips
+under the surface, so bumps hide what lies behind them, and walk a little towards
+the sun to give them a shadow. Shared code: `shaders/relief.gdshaderinc`.
+
+| Surface | How | Where to tune it |
+|---|---|---|
+| Snow, groomer grooves, rock | Full walk and sun shadow, up to 24 m away | `snow_depth`, `drift_depth`, `piste_depth`, `groove_depth`, `rock_depth`, `relief_reach` in `snow.gdshader` |
+| Timber, masonry, shingles | Full walk and sun shadow, up to 60 m away | `depth` in `TrackProps._building()` |
+| Ski tracks | Rounded channel worked out in the shader | `depth` in `ski_groove.gdshader` |
+| Firs | Three tries, darker between the branches | `crown_depth` in `tree_card.gdshader` |
+| Racers | Three tries, a few millimetres | `relief_depth` in `racer_suit.gdshader` and `racer_gear.gdshader` |
+| Mountains | Only shading and where snow stays: too far away for more | `mountain.gdshader` |
+| Birches, spectators | Height worked out in the shader, light only | `birch.gdshader`, `crowd.gdshader` |
+
+Flags, nets, boards, poles, steel and ice are left flat, as they are in real life.
+The number of steps follows the graphics quality: `relief_steps` in
+`autoload/settings.gd`. 0 switches the walks off.
+
+Rebuild the maps with `tools/depth/make_depth.py`. Look at them up close, and with
+`steps=0` to compare: `godot --path . res://tests/depth_view.tscn -- out=/tmp/depth`
+
 ## Browser version
 
 The same project also runs in a browser. There it uses the Compatibility

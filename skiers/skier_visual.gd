@@ -189,6 +189,7 @@ static func _suit_material(team: Color, number: int) -> ShaderMaterial:
 	m.set_shader_parameter(&"number", number)
 	m.set_shader_parameter(&"zone_map", preload("res://assets/skier/suit_zones.png"))
 	m.set_shader_parameter(&"detail_map", preload("res://assets/skier/suit_normal.png"))
+	m.set_shader_parameter(&"depth_map", preload("res://assets/skier/racer_depth.png"))
 	m.set_shader_parameter(&"bib_prints", preload("res://assets/skier/bibs.png"))
 	m.set_shader_parameter(&"knit", preload("res://assets/skier/knit.png"))
 	return m
@@ -201,4 +202,5 @@ static func _gear_material(team: Color, skin: Color) -> ShaderMaterial:
 	m.set_shader_parameter(&"skin_tone", skin)
 	m.set_shader_parameter(&"color_map", preload("res://assets/skier/gear_color.png"))
 	m.set_shader_parameter(&"detail_map", preload("res://assets/skier/gear_normal.png"))
+	m.set_shader_parameter(&"depth_map", preload("res://assets/skier/racer_depth.png"))
 	return m

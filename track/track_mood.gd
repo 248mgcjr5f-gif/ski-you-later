@@ -22,6 +22,7 @@ func apply(data: TrackData) -> void:
 	var quality := Settings.quality
 	sun.rotation_degrees = Vector3(data.sun_pitch_deg, data.sun_yaw_deg, 0.0)
 	world.environment = _environment(data)
+	RenderingServer.global_shader_parameter_set(&"sun_direction", sun.global_basis.z)
 	sun.light_color = data.sun_color
 	sun.light_energy = data.sun_energy
 	sun.shadow_enabled = true

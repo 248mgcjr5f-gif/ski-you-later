@@ -66,6 +66,17 @@ restart={
 common/physics_interpolation=true
 3d/physics_engine="Jolt Physics"
 
+[shader_globals]
+
+relief_steps={
+"type": "int",
+"value": 10
+}
+sun_direction={
+"type": "vec3",
+"value": Vector3(0.3, 0.8, 0.5)
+}
+
 [rendering]
 
 renderer/rendering_method="forward_plus"

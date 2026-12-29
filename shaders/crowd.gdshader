@@ -4,10 +4,14 @@ render_mode cull_disabled;
 // 0 legs, 1 jacket, 2 head, 3 left arm, 4 right arm, 5 hat, 6 flag, 7 flagpole.
 // INSTANCE_CUSTOM: r = phase, g = liveliness, b = carries a flag, a = skin.
 
+#include "res://shaders/bump.gdshaderinc"
+
 uniform float cheer = 0.4;
 
 varying flat vec3 tint;
 varying vec2 cloth;
+varying float quilt;  // Metres up the body, for the padded jackets.
+varying flat float padded;
 
 void vertex() {
 	int part = int(UV.x + 0.5);
@@ -15,6 +19,8 @@ void vertex() {
 	float lively = INSTANCE_CUSTOM.g;
 	float beat = TIME * (3.5 + lively * 3.0) + phase;
 	cloth = UV2;
+	quilt = VERTEX.y;
+	padded = part == 1 || part == 3 || part == 4 ? 1.0 : 0.0;
 
 	vec3 jacket = pow(COLOR.rgb, vec3(2.2));
 	tint = jacket;
@@ -47,5 +53,11 @@ void vertex() {
 void fragment() {
 	ALBEDO = tint * (cloth.y > 0.5 ? 1.25 : 1.0);
 	ROUGHNESS = 0.9;
+	// Down jackets: rolls with a seam every 9 cm. Gone before they get too fine.
+	float roll = abs(sin(quilt * PI / 0.09));
+	float seen = padded * (1.0 - smoothstep(0.2, 0.7, fwidth(quilt) / 0.09));
+	float high = sqrt(roll) * 0.014 * seen;
+	NORMAL = bump_normal(NORMAL, dFdx(VERTEX), dFdy(VERTEX), dFdx(high), dFdy(high));
+	ALBEDO *= mix(1.0, mix(0.6, 1.05, smoothstep(0.0, 0.5, roll)), seen);
 	SPECULAR = 0.2;
 }

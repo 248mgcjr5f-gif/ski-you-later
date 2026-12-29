@@ -11,7 +11,7 @@ const SKI_WIDTH := 0.05
 @export var step := 0.8        ## Metres between points.
 @export var max_pieces := 14
 
-static var _material: StandardMaterial3D
+static var _material: ShaderMaterial
 
 var _pieces: Array[MeshInstance3D] = []
 var _points: Array[Transform3D] = []
@@ -22,11 +22,9 @@ func _ready() -> void:
 	top_level = true
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	if _material == null:
-		_material = StandardMaterial3D.new()
-		_material.albedo_color = Color(0.42, 0.52, 0.68, 0.5)
-		_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		_material.roughness = 0.6
-		_material.cull_mode = BaseMaterial3D.CULL_DISABLED
+		_material = ShaderMaterial.new()
+		_material.shader = preload("res://shaders/ski_groove.gdshader")
+		_material.set_shader_parameter(&"half_width", SKI_WIDTH)
 
 
 ## Call every physics tick. at: position on the snow. right: unit vector.
@@ -74,6 +72,8 @@ func _start_piece() -> void:
 func _rebuild() -> void:
 	var verts := PackedVector3Array()
 	var normals := PackedVector3Array()
+	var uvs := PackedVector2Array()
+	var tangents := PackedFloat32Array()
 	for side: float in [-1.0, 1.0]:
 		for i in _points.size() - 1:
 			var a := _points[i]
@@ -83,12 +83,18 @@ func _rebuild() -> void:
 			var in_b := b.origin + b.basis.x * (side * SKI_GAP - SKI_WIDTH)
 			var out_b := b.origin + b.basis.x * (side * SKI_GAP + SKI_WIDTH)
 			verts.append_array([in_a, in_b, out_a, out_a, in_b, out_b])
+			for left: bool in [true, true, false, false, true, false]:
+				uvs.append(Vector2(-1.0 if left else 1.0, 0.0))
+			for x: Vector3 in [a.basis.x, b.basis.x, a.basis.x, a.basis.x, b.basis.x, b.basis.x]:
+				tangents.append_array([x.x, x.y, x.z, 1.0])
 	normals.resize(verts.size())
 	normals.fill(Vector3.UP)
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = verts
 	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_TANGENT] = tangents
+	arrays[Mesh.ARRAY_TEX_UV] = uvs
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	_pieces[-1].mesh = mesh

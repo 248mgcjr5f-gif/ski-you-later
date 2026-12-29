@@ -1,12 +1,21 @@
 // Photographed rock projected from the two sides, so cliffs never stretch.
 // Texture channels: red and green hold the surface bumps, blue the brightness.
-void rock_detail(sampler2D tex, vec3 p, vec3 n, float scale, out vec3 bump, out float tone) {
+// dx and dy: how p changes from one pixel to the next, dFdx(p) and dFdy(p).
+void rock_detail(sampler2D tex, vec3 p, vec3 dx, vec3 dy, vec3 n, float scale, out vec3 bump, out float tone) {
 	vec2 w = n.zx * n.zx;
 	w /= w.x + w.y + 0.0001;
-	vec3 front = texture(tex, vec2(p.x, -p.y) * scale).rgb;
-	vec3 side = texture(tex, vec2(p.z, -p.y) * scale).rgb;
+	vec2 flip = vec2(1.0, -1.0) * scale;
+	vec3 front = textureGrad(tex, p.xy * flip, dx.xy * flip, dy.xy * flip).rgb;
+	vec3 side = textureGrad(tex, p.zy * flip, dx.zy * flip, dy.zy * flip).rgb;
 	tone = (front.b * w.x + side.b * w.y) * 2.0;
 	vec2 a = (front.rg * 2.0 - 1.0) * w.x;
 	vec2 b = (side.rg * 2.0 - 1.0) * w.y;
 	bump = vec3(a.x, a.y + b.y, b.x);
+}
+
+// Height of the rock, 0 to 1, seen from the side it faces most. channel picks
+// the kind of rock in the depth map, mip the size of the map to read.
+float rock_height(sampler2D depth_map, vec3 channel, vec3 p, vec3 n, float scale, float mip) {
+	vec2 uv = abs(n.z) > abs(n.x) ? p.xy : p.zy;
+	return dot(textureLod(depth_map, uv * vec2(1.0, -1.0) * scale, mip).rgb, channel);
 }

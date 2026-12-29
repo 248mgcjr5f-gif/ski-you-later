@@ -301,12 +301,19 @@ static func snow_material(d: TrackData) -> ShaderMaterial:
 	m.set_shader_parameter(&"rock_color", d.rock_color)
 	m.set_shader_parameter(&"snow_detail", preload("res://assets/tex/snow.png"))
 	m.set_shader_parameter(&"rock_detail_map", rock_texture(d))
+	m.set_shader_parameter(&"depth_map", preload("res://assets/tex/ground_depth.png"))
+	m.set_shader_parameter(&"rock_channel", rock_channel(d))
 	m.set_shader_parameter(&"variation", _noise_texture(0.008, false))
 	return m
 
 
 static func rock_texture(d: TrackData) -> Texture2D:
 	return preload("res://assets/tex/strata.png") if d.layered_rock else preload("res://assets/tex/rock.png")
+
+
+## Which channel of the depth map belongs to rock_texture().
+static func rock_channel(d: TrackData) -> Vector3:
+	return Vector3(0, 0, 1) if d.layered_rock else Vector3(0, 1, 0)
 
 
 static func _noise_texture(frequency: float, as_normal: bool) -> NoiseTexture2D:

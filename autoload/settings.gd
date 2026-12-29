@@ -67,6 +67,8 @@ func apply() -> void:
 	RenderingServer.sub_surface_scattering_set_quality(
 		RenderingServer.SUB_SURFACE_SCATTERING_QUALITY_DISABLED if quality == Quality.LOW
 		else RenderingServer.SUB_SURFACE_SCATTERING_QUALITY_LOW)
+	# How finely the depth maps are followed. See shaders/relief.gdshaderinc.
+	RenderingServer.global_shader_parameter_set(&"relief_steps", [4, 8, 16][quality])
 	if web:
 		_fit_browser()
 	elif DisplayServer.get_name() != "headless":

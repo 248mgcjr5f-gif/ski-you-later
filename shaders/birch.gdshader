@@ -2,6 +2,8 @@ shader_type spatial;
 // Pale bark with dark bands, and snow lying on whatever faces up.
 // UV2 is not needed: COLOR.r is 1 on the trunk and 0 on twigs.
 
+#include "res://shaders/bump.gdshaderinc"
+
 uniform sampler2D variation : repeat_enable, filter_linear_mipmap;
 
 varying vec3 local_pos;
@@ -24,4 +26,8 @@ void fragment() {
 	float snow = smoothstep(0.25, 0.6, world_normal.y + (marks - 0.5) * 0.5);
 	ALBEDO = mix(wood, vec3(0.9, 0.93, 0.98), snow);
 	ROUGHNESS = 0.9;
+	// The dark bands are cracks in the bark, the snow lies on top of it.
+	float high = smoothstep(0.30, 0.48, marks) * 0.012 * COLOR.r + snow * 0.02;
+	NORMAL = bump_normal(NORMAL, dFdx(VERTEX), dFdy(VERTEX), dFdx(high), dFdy(high));
+	AO = mix(1.0, mix(0.55, 1.0, smoothstep(0.30, 0.48, marks)), COLOR.r);
 }

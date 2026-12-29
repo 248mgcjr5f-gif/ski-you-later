@@ -51,7 +51,7 @@ func _lantern_forest() -> void:
 	paper.emission_enabled = true
 	paper.emission = Color(1.0, 0.5, 0.18)
 	paper.emission_energy_multiplier = 3.0
-	var wood := TrackProps._material(Color(0.17, 0.1, 0.08), 0.9)
+	var wood := TrackProps._building(TrackProps.Pattern.BOARDS, Color(0.2, 0.12, 0.09), 0.05)
 	var globe := SphereMesh.new()
 	globe.radius = 0.32
 	globe.height = 0.74
@@ -127,14 +127,16 @@ func _polar_fjord() -> void:
 		curtain.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		curtain.position = middle + Vector3(-150.0 + band * 260.0, 130.0 + band * 110.0, -1300.0 - band * 350.0)
 		add_child(curtain)
-	var red := TrackProps._material(Color(0.5, 0.07, 0.05), 0.8)
+	var red := TrackProps._building(TrackProps.Pattern.BOARDS, Color(0.55, 0.08, 0.06), 0.06)
 	for i in 8:
 		var side := 1.0 if i % 2 == 0 else -1.0
 		_hut(_track.finish_progress + 40.0 + i * 13.0, side * (_track.data.half_width + 14.0 + _rng.randf() * 8.0), red, true, 0.8)
 
 
 func _volcano() -> void:
-	var basalt := TrackProps._material(Color(0.055, 0.055, 0.065), 0.75)
+	var basalt := _rock_material()
+	basalt.set_shader_parameter(&"rock_scale", 0.3)
+	basalt.set_shader_parameter(&"rock_color", Color(0.09, 0.09, 0.105))
 	for i in 14:
 		var side := -1.0 if _rng.randf() < 0.7 else 1.0
 		var center := _track.point_at(_at(0.05 + 0.93 * i / 14.0), side * (_track.data.half_width + _rng.randf_range(26.0, 44.0)))
@@ -218,8 +220,15 @@ func _rock_material() -> ShaderMaterial:
 	return m
 
 
+## Snow on every side, for roofs and ledges.
+func _snow_cover() -> ShaderMaterial:
+	var m := _rock_material()
+	m.set_shader_parameter(&"snow_hold", -2.0)
+	return m
+
+
 func _chalet(s: float, lane: float, size: float) -> void:
-	var timber := TrackProps._material(Color(0.33, 0.19, 0.1).lightened(_rng.randf() * 0.12), 0.85)
+	var timber := TrackProps._building(TrackProps.Pattern.BOARDS, Color(0.36, 0.21, 0.11).lightened(_rng.randf() * 0.12), 0.07)
 	_hut(s, lane, timber, false, size)
 
 
@@ -228,12 +237,12 @@ func _hut(s: float, lane: float, walls: Material, lit: bool, size: float) -> voi
 	var house := _placed(s, lane)
 	house.scale = Vector3.ONE * size
 	_add_box(house, Vector3(6.0, 4.2, 7.5), Vector3(0, 1.5, 0), walls)
-	_add_box(house, Vector3(6.2, 1.4, 7.7), Vector3(0, 0.1, 0), TrackProps._material(Color(0.72, 0.7, 0.66), 0.9))
+	_add_box(house, Vector3(6.2, 1.4, 7.7), Vector3(0, 0.1, 0), TrackProps._building(TrackProps.Pattern.STONE, Color(0.72, 0.7, 0.66), 0.09))
 	var roof := PrismMesh.new()
 	roof.size = Vector3(8.0, 2.6, 9.2)
-	roof.material = TrackProps._material(Color(0.93, 0.95, 1.0), 0.85)
+	roof.material = _snow_cover()
 	_add_mesh(house, roof, Vector3(0, 4.9, 0))
-	_add_box(house, Vector3(0.7, 1.8, 0.7), Vector3(1.7, 5.4, 1.8), TrackProps._material(Color(0.4, 0.35, 0.33), 0.9))
+	_add_box(house, Vector3(0.7, 1.8, 0.7), Vector3(1.7, 5.4, 1.8), TrackProps._building(TrackProps.Pattern.STONE, Color(0.42, 0.36, 0.33), 0.07))
 	var glow := TrackProps._material(Color(1.0, 0.72, 0.36), 0.4, 2.5 if lit else 0.35)
 	for z: float in [-2.2, 0.0, 2.2]:
 		for x: float in [-3.02, 3.02]:
@@ -242,8 +251,8 @@ func _hut(s: float, lane: float, walls: Material, lit: bool, size: float) -> voi
 
 func _chapel(s: float, lane: float) -> void:
 	var chapel := _placed(s, lane)
-	var white := TrackProps._material(Color(0.9, 0.87, 0.8), 0.9)
-	var slate := TrackProps._material(Color(0.2, 0.22, 0.27), 0.7)
+	var white := TrackProps._building(TrackProps.Pattern.STONE, Color(0.9, 0.87, 0.8), 0.04)
+	var slate := TrackProps._building(TrackProps.Pattern.SHINGLES, Color(0.24, 0.26, 0.31), 0.05)
 	_add_box(chapel, Vector3(6.0, 6.0, 11.0), Vector3(0, 2.4, 0), white)
 	var roof := PrismMesh.new()
 	roof.size = Vector3(7.2, 3.4, 12.0)
@@ -255,7 +264,7 @@ func _chapel(s: float, lane: float) -> void:
 	spire.bottom_radius = 2.9
 	spire.height = 9.0
 	spire.radial_segments = 4
-	spire.material = slate
+	spire.material = TrackProps._building(TrackProps.Pattern.SHINGLES, Color(0.24, 0.26, 0.31), 0.05, 1.6)
 	var top := _add_mesh(chapel, spire, Vector3(0, 16.7, 6.6))
 	top.rotation.y = PI * 0.25
 
@@ -263,17 +272,18 @@ func _chapel(s: float, lane: float) -> void:
 func _timber_gate(s: float, wood: Material) -> void:
 	var gate := _placed(s, 0.0)
 	var half := _track.data.half_width + 3.2
+	var post_wood := TrackProps._building(TrackProps.Pattern.BOARDS, Color(0.2, 0.12, 0.09), 0.04, 0.3)
 	for side: float in [-1.0, 1.0]:
 		var post := CylinderMesh.new()
 		post.top_radius = 0.26
 		post.bottom_radius = 0.34
 		post.height = 9.5
-		post.material = wood
+		post.material = post_wood
 		_add_mesh(gate, post, Vector3(side * half, 3.7, 0))
 		_track.props._add_hazard("a gate post", _track.point_at(s, side * half), 0.3, 6.0)
 	_add_box(gate, Vector3(half * 2.0 + 4.0, 0.55, 0.6), Vector3(0, 8.4, 0), wood)
 	_add_box(gate, Vector3(half * 2.0 + 1.0, 0.35, 0.4), Vector3(0, 7.2, 0), wood)
-	_add_box(gate, Vector3(half * 2.0 + 4.4, 0.22, 0.9), Vector3(0, 8.8, 0), TrackProps._material(Color(0.93, 0.95, 1.0), 0.85))
+	_add_box(gate, Vector3(half * 2.0 + 4.4, 0.22, 0.9), Vector3(0, 8.8, 0), _snow_cover())
 
 
 func _stone_arch(s: float, rock: Material) -> void:
