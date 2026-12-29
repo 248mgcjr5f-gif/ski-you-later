@@ -230,7 +230,6 @@ func _build_terrain(report: Callable) -> void:
 	material.set_shader_parameter(&"ice", clampf((1.0 - data.grip) * 2.0, 0.0, 1.0))
 	material.set_shader_parameter(&"spindrift", data.spindrift)
 	material.set_shader_parameter(&"blue_lines", 1.0)
-	material.set_shader_parameter(&"cross_lines", _cross_lines())
 	material.set_shader_parameter(&"finish_line", data.length)
 	material.set_shader_parameter(&"start_line", 0.0)
 	var row := 0
@@ -252,18 +251,6 @@ static func _float_texture(values: PackedFloat32Array, width: int, height: int) 
 ## How many terrain columns lie COLUMN_STEP apart, starting at the left edge.
 func piste_columns() -> int:
 	return int((data.half_width * 2.0 - 0.01) / COLUMN_STEP) + 1
-
-
-## Distances of the blue lines across the piste: three before every jump and
-## one at each intermediate time.
-func _cross_lines() -> PackedFloat32Array:
-	var marks := PackedFloat32Array()
-	for j in data.jumps:
-		marks.append_array([j - 34.0, j - 17.0, j - 1.0])
-	for s in course.splits:
-		marks.append(-curve.sample_baked(s).z)
-	marks.resize(16)
-	return marks
 
 
 ## Fine columns on the piste, coarse ones on the hillside.

@@ -42,6 +42,7 @@ mist_density = 0.045
 mist_height = 6.0
 mist_cover = 0.48
 cloud_cover = 0.2
+cloud_shadows = 0.6
 spindrift = 0.15
 layered_rock = true
 sky_texture = ExtResource("sky")

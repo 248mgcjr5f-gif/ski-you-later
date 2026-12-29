@@ -3,6 +3,10 @@ shader_type spatial;
 // ragged belt of forest below the tree line.
 
 #include "res://shaders/rock.gdshaderinc"
+#include "res://shaders/scatter_light.gdshaderinc"
+#include "res://shaders/cloud_shadow.gdshaderinc"
+
+global uniform vec3 sun_direction;
 
 uniform vec3 snow_tint : source_color = vec3(0.93, 0.96, 1.0);
 uniform vec3 rock_color : source_color = vec3(0.33, 0.33, 0.36);
@@ -14,6 +18,8 @@ uniform sampler2D variation : repeat_enable, filter_linear_mipmap_anisotropic;
 
 varying vec3 world_pos;
 varying vec3 world_normal;
+const float SPECULAR_LEVEL = 0.75;  // 0.5 is stone; frozen, wet peaks shine more.
+varying float cloud_sun;
 
 void vertex() {
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -28,8 +34,10 @@ void fragment() {
 	vec3 bump_b;
 	float tone_a;
 	float tone_b;
-	rock_detail(rock_detail_map, world_pos, dx, dy, n, 0.0045, bump_a, tone_a);
-	rock_detail(rock_detail_map, world_pos + 91.0, dx, dy, n, 0.017, bump_b, tone_b);
+	float rough_a;
+	float rough_b;
+	rock_detail(rock_detail_map, world_pos, dx, dy, n, 0.0045, bump_a, tone_a, rough_a);
+	rock_detail(rock_detail_map, world_pos + 91.0, dx, dy, n, 0.017, bump_b, tone_b, rough_b);
 	// Too far away for depth you can look into. The depth map decides where the
 	// gullies are dark and where the snow stays.
 	float mip = max(0.0, log2(0.0045 * 1024.0 * min(length(dx), length(dy)) + 1e-6) + 0.5);
@@ -51,7 +59,20 @@ void fragment() {
 	color = mix(color, vec3(0.045, 0.075, 0.07) + snow_tint * 0.10 * smoothstep(0.5, 0.75, clumps), forest * 0.9);
 
 	ALBEDO = clamp(color * mix(0.62, 1.06, smoothstep(0.05, 0.65, high)), 0.0, 1.0);
-	ROUGHNESS = 0.95;
-	SPECULAR = 0.2;
+	// Roughness: from the photographed map on the rock, with meltwater frozen in
+	// the gullies. Snow is dull where it is loose and shiny where wind packed it.
+	float rock_rough = mix(0.30, 1.0, rough_a * 0.6 + rough_b * 0.4);
+	float frozen = smoothstep(0.42, 0.15, high) * smoothstep(0.45, 0.62, gullies);
+	rock_rough = mix(rock_rough, 0.18, frozen);
+	float snow_rough = mix(0.34, 0.95, smoothstep(0.3, 0.65, blotch * 0.6 + tone_b * 0.5 * 0.4));
+	ROUGHNESS = mix(mix(rock_rough, snow_rough, snow), 1.0, forest);
+	SPECULAR = mix(SPECULAR_LEVEL, 0.1, forest);
+	cloud_sun = cloud_light(world_pos, sun_direction);
 	NORMAL = normalize((VIEW_MATRIX * vec4(normalize(mix(bumped, n, snow * 0.6)), 0.0)).xyz);
+}
+
+void light() {
+	vec3 lit = LIGHT_COLOR * ATTENUATION * (LIGHT_IS_DIRECTIONAL ? cloud_sun : 1.0);
+	DIFFUSE_LIGHT += max(dot(NORMAL, LIGHT), 0.0) * lit / PI;
+	SPECULAR_LIGHT += scatter_highlight(NORMAL, LIGHT, VIEW, ROUGHNESS, vec3(0.08 * SPECULAR_LEVEL)) * lit * SPECULAR_AMOUNT;
 }

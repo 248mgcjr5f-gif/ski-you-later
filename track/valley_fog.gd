@@ -51,6 +51,12 @@ func build(track: Track, to_sun: Vector3) -> void:
 	_material.set_shader_parameter(&"drift", Vector2(1.0 + data.crosswind * 3.0, 0.5))
 
 
+## share: how much sun gets past the clouds, 0..1.
+func set_daylight(share: float) -> void:
+	if _material and not is_native():
+		_material.set_shader_parameter(&"daylight", lerpf(0.72, 1.0, share))
+
+
 func _process(_delta: float) -> void:
 	var camera := get_viewport().get_camera_3d()
 	if camera and _material:

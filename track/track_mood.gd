@@ -7,6 +7,8 @@ var _data: TrackData
 var _clouds: MeshInstance3D
 var _track: Track
 var _mist: ValleyFog
+var _aurora: DirectionalLight3D
+var _clock := 0.0
 
 @onready var world: WorldEnvironment = $WorldEnvironment
 @onready var sun: DirectionalLight3D = $Sun
@@ -29,6 +31,7 @@ func apply(data: TrackData, track: Track = null) -> void:
 	RenderingServer.global_shader_parameter_set(&"sun_direction", sun.global_basis.z)
 	sun.light_color = data.sun_color
 	sun.light_energy = data.sun_energy
+	sun.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY if data.sky_texture else DirectionalLight3D.SKY_MODE_LIGHT_AND_SKY
 	sun.light_volumetric_fog_energy = 2.0  # Bright shafts between the trees.
 	sun.shadow_enabled = true
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
@@ -46,6 +49,8 @@ func apply(data: TrackData, track: Track = null) -> void:
 	sun.shadow_blur = clampf(0.9 + data.sun_size_deg * 0.6, 1.0, 2.5)
 	_build_clouds(data)
 	_build_mist()
+	_build_aurora_light(data)
+	_move_light(0.0)
 	snowfall.emitting = data.snowfall > 0.0
 	snowfall.visible = data.snowfall > 0.0
 	snowfall.amount_ratio = clampf(data.snowfall, 0.0, 1.0)
@@ -55,11 +60,51 @@ func follow(camera: Camera3D) -> void:
 	_camera = camera
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	if _data:
+		_move_light(delta)
 	if _camera:
 		if _clouds:
 			_clouds.global_position = _camera.global_position
 		snowfall.global_position = _camera.global_position - _camera.global_basis.z * 14.0 + Vector3.UP * 6.0
+
+
+## Clouds pass in front of the sun, and an aurora glows and changes colour.
+func _move_light(delta: float) -> void:
+	_clock += delta
+	var wind := 7.0 + _data.crosswind * 5.0
+	var drift := Vector2(wind, wind * 0.6) * _clock
+	var here := 1.0
+	if _camera:
+		here = 1.0 - _data.cloud_shadows * _cloud_at(_camera.global_position, drift)
+	RenderingServer.global_shader_parameter_set(&"cloud_shadow", Vector4(drift.x, drift.y, _data.cloud_shadows, here))
+	sun.light_energy = _data.sun_energy * here
+	if _mist:
+		_mist.set_daylight(here)
+	if _aurora:
+		var swell := 0.55 + 0.3 * sin(_clock * 0.7) + 0.15 * sin(_clock * 1.9 + 1.0)
+		_aurora.light_energy = _data.aurora_light * swell
+		_aurora.light_color = Color(0.25, 1.0, 0.6).lerp(Color(0.6, 0.4, 1.0), 0.5 + 0.5 * sin(_clock * 0.37))
+
+
+## 1 under the middle of a cloud. The same sum as shaders/cloud_shadow.gdshaderinc.
+func _cloud_at(p: Vector3, drift: Vector2) -> float:
+	var to_sun := sun.global_basis.z
+	var q := (Vector2(p.x, p.z) - Vector2(to_sun.x, to_sun.z) / maxf(to_sun.y, 0.3) * p.y + drift) * 0.016
+	q += 0.9 * Vector2(sin(q.y * 1.3 + 1.0), sin(q.x * 1.1))
+	var f := sin(q.x) + sin(q.y * 1.17 + 2.0) + 0.45 * sin(q.x * 2.3 + q.y * 1.9)
+	return smoothstep(-0.1, 1.0, f)
+
+
+func _build_aurora_light(data: TrackData) -> void:
+	if _aurora or data.aurora_light <= 0.0:
+		return
+	_aurora = DirectionalLight3D.new()
+	_aurora.name = "AuroraLight"
+	_aurora.rotation_degrees = Vector3(-35.0, 180.0, 0.0)  # From down the course.
+	_aurora.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY
+	_aurora.light_specular = 0.6
+	add_child(_aurora)
 
 
 func _build_mist() -> void:
@@ -169,6 +214,8 @@ func _photo_sky(data: TrackData) -> ShaderMaterial:
 	m.set_shader_parameter(&"haze", data.sky_horizon)
 	m.set_shader_parameter(&"sun_glow", 0.0 if data.floodlights else data.sun_energy)
 	var to_sun := sun.global_basis.z
+	m.set_shader_parameter(&"to_sun", to_sun)
+	m.set_shader_parameter(&"sun_color", data.sun_color)
 	var light_u := atan2(to_sun.x, -to_sun.z) / TAU + 0.5
 	m.set_shader_parameter(&"turn", data.sky_sun_deg / 360.0 - light_u)
 	return m

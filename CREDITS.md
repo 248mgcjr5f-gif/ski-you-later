@@ -6,7 +6,7 @@
   Kloppenheim 02, Kloofendal Overcast, Table Mountain 1, Industrial Sunset
   (pure-sky versions, cropped and with adjusted exposure).
 - Textures: Snow 02, Rock Face 03, Cliff Side (repacked into one image each,
-  their displacement maps together in `ground_depth.png`).
+  their displacement maps together in `ground_depth.png`, the roughness of the rocks in the alpha channel).
 - Models: Fir Sapling Medium (rendered onto cards), Rock 07 and
   Namaqualand Boulder 05 (simplified).
 

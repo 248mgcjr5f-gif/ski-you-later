@@ -116,6 +116,7 @@ func _process(delta: float) -> void:
 	hud.next_gate = manager.next_gate if manager.state == RaceManager.State.RUN else -1
 	var subject: Node3D = manager.shown if manager.shown else player
 	_snow.follow(subject)
+	hud.mini_map.follow(subject)
 	blur.update(track, subject, 0.0 if _tv.current else camera.speed_factor, delta)
 	_flecks.follow(player, camera.speed_factor)
 	var racers := PackedFloat32Array()

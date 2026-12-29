@@ -138,7 +138,8 @@ says where they are; two renderers draw them (`track/valley_fog.gd` picks one):
 - Desktop, Medium and High: Godot's volumetric fog, with light and shadow in it.
 - Browser, and desktop on Low: `shaders/fog_march.gdshader`, a pass over the whole
   screen that adds up the mist along each view ray. No shafts of light there,
-  because Godot's volumetric fog only exists in Forward+.
+  because Godot's volumetric fog only exists in Forward+. Its samples lie on fixed
+  shells and are joined up smoothly. Do not add dithering: that showed as lines.
 
 Per course, in `data/tracks/*.tres`: `mist_density`, `mist_height`, `mist_cover`.
 Look at it with `res://tests/fog_view.tscn -- track=1 at=500 out=/tmp/fog`
@@ -160,6 +161,26 @@ above (`ski_press.gdshader`); `snow_dense.gdshader` lifts and lights the snow.
 
 `skiers/snow_burst.gd` throws up snow at the start, landings, gate poles, stumbles
 and crashes. Strengths are set in `race/race.gd`, at each call of `_throw_snow()`.
+
+## Moving light
+
+- Clouds cast drifting shadows on the snow and the mountains. The sum lives twice,
+  in `shaders/cloud_shadow.gdshaderinc` and `TrackMood._cloud_at()`: keep them equal.
+  The sun lamp is dimmed by the shade at the camera, for everything else.
+  Per course: `cloud_shadows`, 0 switches them off.
+- The aurora lights the snow and changes colour: `aurora_light`.
+- The sun itself stays put, because it has to match the photographed sky.
+
+## Mountains
+
+Roughness comes from the photographed rock (alpha of `rock.png` and `strata.png`,
+packed by `tools/depth/pack_rough.py`), with ice in the gullies and wind-packed
+snow. Tuning: the block "Roughness" in `mountain.gdshader`.
+
+## Minimap
+
+`ui/mini_map.gd` draws the whole course with an arrow for whoever is on camera.
+Swings are drawn wider than they are. It shares its drawing with the menu's map.
 
 ## Shadows
 

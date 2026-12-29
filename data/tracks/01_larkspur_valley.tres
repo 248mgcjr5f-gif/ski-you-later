@@ -37,6 +37,7 @@ mist_density = 0.05
 mist_height = 8.0
 mist_cover = 0.55
 cloud_cover = 0.0
+cloud_shadows = 0.6
 spindrift = 0.2
 sky_horizon = Color(0.8, 0.84, 0.9, 1)
 tree_line = 230.0

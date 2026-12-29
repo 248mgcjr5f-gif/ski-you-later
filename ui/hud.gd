@@ -19,6 +19,7 @@ var _section := ""
 var next_gate := -1              ## Gate to point at, -1 = none.
 
 var _split_label := Label.new()
+var mini_map := MiniMap.new()
 var _marks := Control.new()      ## Draws the grip bar and the gate marker.
 
 @onready var time_label: Label = %TimeLabel
@@ -27,7 +28,6 @@ var _marks := Control.new()      ## Draws the grip bar and the gate marker.
 @onready var gap_label: Label = %GapLabel
 @onready var standings_label: RichTextLabel = %StandingsLabel
 @onready var standings_back: ColorRect = $StandingsBack
-@onready var progress_bar: ProgressBar = %ProgressBar
 @onready var countdown_label: Label = %CountdownLabel
 @onready var message_label: Label = %MessageLabel
 @onready var wind_label: Label = %WindLabel
@@ -48,6 +48,13 @@ func setup(track: Track, player: PlayerSkier, camera: Camera3D) -> void:
 	_marks.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_marks.draw.connect(_draw_marks)
 	add_child(_marks)
+	mini_map.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	mini_map.offset_left = -182.0
+	mini_map.offset_right = -32.0
+	mini_map.offset_top = 88.0
+	mini_map.offset_bottom = 448.0
+	add_child(mini_map)
+	mini_map.show_course(track.data)
 	_split_label.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	_split_label.offset_left = -400.0
 	_split_label.offset_right = 400.0
@@ -64,8 +71,6 @@ func setup(track: Track, player: PlayerSkier, camera: Camera3D) -> void:
 
 ## Browser layout: thumbs cover the bottom corners, so speed moves to the top.
 func _fit() -> void:
-	progress_bar.offset_left = 40.0 if Settings.narrow else 360.0
-	progress_bar.offset_right = -progress_bar.offset_left
 	# Browser text is larger, so the panel behind the standings grows with it.
 	standings_back.offset_right = 374.0
 	standings_back.offset_bottom = 420.0
@@ -78,6 +83,8 @@ func _fit() -> void:
 		speed_label.offset_right = -32.0
 		speed_label.offset_top = 72.0
 		speed_label.offset_bottom = 142.0
+		mini_map.offset_top = 156.0
+		mini_map.offset_bottom = 456.0 if Settings.narrow else 338.0  # Above the jump button.
 		if not Settings.narrow:  # Below the pause button on a phone held sideways.
 			message_label.set_anchors_preset(Control.PRESET_TOP_WIDE)
 			message_label.offset_top = 104.0
@@ -96,9 +103,7 @@ func _process(delta: float) -> void:
 	_marks.queue_redraw()
 	if not _live:
 		speed_label.text = "%d km/h" % roundi(_player.speed * 3.6)
-		var s := _track.progress_of(_player.global_position)
-		progress_bar.value = inverse_lerp(_track.start_progress, _track.finish_progress, s) * 100.0
-		_announce_section(s)
+		_announce_section(_track.progress_of(_player.global_position))
 	if _split_left > 0.0:
 		_split_left -= delta
 		_split_label.modulate.a = clampf(_split_left * 3.0, 0.0, 1.0)
@@ -139,7 +144,6 @@ func show_racer(entry: RaceEntry, leader: RaceEntry, live: bool) -> void:
 	position_label.text = "%d  %s" % [entry.bib, entry.code]
 	gap_label.text = entry.racer_name
 	speed_label.visible = not live
-	progress_bar.visible = not live
 	standings_back.hide()
 	standings_label.text = ""
 	message_label.text = ""

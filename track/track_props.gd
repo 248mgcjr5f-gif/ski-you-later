@@ -504,6 +504,11 @@ func _build_backdrop() -> void:
 			var bulk := 0.55 + 0.75 * smoothstep(-0.4, 0.5, massif.get_noise_2d(p.x, p.z))
 			p.y = base + smoothstep(0.0, 0.42, out) * (90.0 + 1050.0 * pow(crest, 1.5) * bulk * lerpf(0.55, 1.35, out))
 			st.add_vertex(p + Vector3(center.x, 0, center.z))
+	# The valley floor inside the first ring, seen from courses along a ridge.
+	st.add_vertex(Vector3(center.x, base, center.z))
+	for i in SEGMENTS:
+		for k: int in [RINGS * (SEGMENTS + 1), i, i + 1]:
+			st.add_index(k)
 	for r in RINGS - 1:
 		for i in SEGMENTS:
 			var a := r * (SEGMENTS + 1) + i

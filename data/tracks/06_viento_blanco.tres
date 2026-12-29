@@ -46,6 +46,7 @@ mist_height = 3.5
 mist_cover = 0.6
 snowfall = 0.5
 cloud_cover = 0.0
+cloud_shadows = 0.65
 spindrift = 1.0
 sky_texture = ExtResource("sky")
 sky_light = ExtResource("light")

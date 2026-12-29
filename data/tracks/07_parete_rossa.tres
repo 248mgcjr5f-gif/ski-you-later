@@ -48,6 +48,7 @@ mist_density = 0.045
 mist_height = 9.0
 mist_cover = 0.52
 cloud_cover = 0.0
+cloud_shadows = 0.55
 spindrift = 0.25
 layered_rock = true
 tree_line = 150.0

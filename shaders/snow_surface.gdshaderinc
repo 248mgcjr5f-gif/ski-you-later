@@ -4,14 +4,14 @@
 #include "res://shaders/rock.gdshaderinc"
 #include "res://shaders/scatter_light.gdshaderinc"
 #include "res://shaders/relief.gdshaderinc"
+#include "res://shaders/cloud_shadow.gdshaderinc"
 
 uniform vec3 snow_tint : source_color = vec3(0.93, 0.96, 1.0);
 uniform vec3 rock_color : source_color = vec3(0.33, 0.33, 0.36);
 // 1 on the course terrain. 0 on rock formations, which have no piste mask.
 uniform float use_piste_mask = 1.0;
-// Blue dye. 1 on the course terrain, whose UV2 holds the metres to each line.
+// Blue dye along both edges. 1 on the course terrain, whose UV2 holds the metres to each line.
 uniform float blue_lines = 0.0;
-uniform float cross_lines[16];
 uniform float finish_line = -1000.0;
 uniform float start_line = -1000.0;
 // How flat a surface must be to keep its snow. Higher shows more rock.
@@ -80,6 +80,7 @@ vec2 pressed_broad(vec2 at) {
 
 varying float snowy;
 varying float relief_sun;  // 1 in the sun, 0 behind a bump.
+varying float cloud_sun;   // The same for clouds.
 
 float hash(vec2 p) {
 	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
@@ -238,9 +239,10 @@ void fragment() {
 	vec3 rock_bump = vec3(0.0);
 	float rock_tone = 1.0;
 	float rock_high = 0.5;
+	float rock_rough = 0.7;
 	if (piste < 1.0 && n.y < snow_hold + 0.35) {
 		rock_high = rock_height(depth_map, rock_channel, p, n, rock_scale, rock_mip);
-		rock_detail(rock_detail_map, p, dx, dy, n, rock_scale, rock_bump, rock_tone);
+		rock_detail(rock_detail_map, p, dx, dy, n, rock_scale, rock_bump, rock_tone, rock_rough);
 	}
 
 	// Rock shows through where the slope is too steep to hold snow. Snow stays
@@ -263,29 +265,20 @@ void fragment() {
 	float ridge = 1.0 - abs(streak * 2.0 - 1.0);
 	snow *= mix(1.0, mix(0.84, 1.03, ridge), mix(1.0, 0.35, piste));
 
-	// A raced course is not clean. Scraped, icier patches lie across it and the
-	// tracks of earlier skiers run along it. Both also show how fast you go.
+	// A raced course is not clean: scraped, icier patches lie across it. They also
+	// show how fast you go. Nothing runs along it that could pass for a line.
 	float raced = piste * blue_lines * smoothstep(-2.0, 1.5, lines.x) * smoothstep(2.0, -1.5, lines.y)
 		* smoothstep(start_line, start_line + 25.0, course_at.y);
 	float scraped = texture(variation, vec2(lines.x * 0.035, course_at.y * 0.085)).r;
-	float ruts = texture(variation, vec2(lines.x * 0.42, course_at.y * 0.004)).r;
-	float rut_edge = texture(variation, vec2((lines.x + 0.05) * 0.42, course_at.y * 0.004)).r - ruts;
-	snow *= mix(vec3(1.0), vec3(0.60, 0.74, 0.88), raced * smoothstep(0.45, 0.62, scraped) * 0.8);
-	snow *= mix(vec3(1.0), vec3(0.62, 0.75, 0.88), raced * smoothstep(0.48, 0.62, ruts) * 0.55);
+	snow *= mix(vec3(1.0), vec3(0.74, 0.82, 0.90), raced * smoothstep(0.42, 0.68, scraped) * 0.8);
 
-	// Blue dye along the course and across it, sprayed by hand: uneven, a bit
+	// Blue dye along both edges of the course, the only lines on it. Sprayed by hand: uneven, a bit
 	// ragged, and soaked in rather than painted on.
 	float spray = (small - 0.5) * 0.30 + (grit - 0.5) * 0.18;
 	float wide = 0.17 + dist * 0.0022;
 	float edge = min(abs(lines.x + spray), abs(lines.y + spray));
 	float dye = 1.0 - smoothstep(wide * 0.45, wide, edge);
 	dye *= step(start_line + 4.0, course_at.y) * step(course_at.y, finish_line);
-	float across = 1000.0;
-	for (int i = 0; i < 16; i++) {
-		across = min(across, abs(course_at.y - cross_lines[i]) + (1.0 - step(1.0, cross_lines[i])) * 1000.0);
-	}
-	float inside = step(-0.4, lines.x) * step(lines.y, 0.4);
-	dye = max(dye, (1.0 - smoothstep(wide * 0.45, wide, across + spray * 0.6)) * inside);
 	dye *= blue_lines * smoothstep(0.08, 0.35, small + 0.12);
 	snow = mix(snow, vec3(0.02, 0.33, 0.80), dye * 0.82);
 	// The finish: a red line right across.
@@ -303,23 +296,22 @@ void fragment() {
 	vec3 stone = rock_color * mix(0.6, 1.3, smoothstep(0.25, 0.75, bed)) * rock_tone * rock_tone;
 	ALBEDO = clamp(mix(snow, stone, rock * (1.0 - blow * 0.5)), 0.0, 1.0);
 
-	vec3 snow_bump = vec3(lumps.x + cos(course_at.x * 52.0) * ribs * 0.22 * mix(0.5, 1.0, smoothstep(0.15, 0.6, dot(sun_direction, n))), 0.0, -lumps.y) * (1.0 - blow * 0.7);
+	vec3 snow_bump = vec3(lumps.x + cos(course_at.x * 52.0) * ribs * 0.22 * mix(0.2, 1.0, smoothstep(0.15, 0.6, dot(sun_direction, n))), 0.0, -lumps.y) * (1.0 - blow * 0.7);
 	vec3 bumped = normalize(n + mix(snow_bump * mix(0.85, 0.55, piste), rock_bump * 1.3, rock));
-	// Ruts are pressed in, so their sides catch the light.
-	bumped = normalize(bumped + vec3(to_side.x, 0.0, to_side.y) * rut_edge * raced * mix(0.8, 1.9, smoothstep(0.15, 0.6, dot(sun_direction, n))) * (1.0 - dye));
 #ifdef DENSE
 	vec3 mark = pressed_at(p.xz);
 	bumped = normalize(bumped - vec3(mark.x, 0.0, mark.y) * mix(0.18, 0.5, smoothstep(0.15, 0.6, dot(sun_direction, n))));
 	// Pressed snow is denser and bluer, thrown-up snow is fresh and white.
-	ALBEDO *= mix(vec3(1.0), vec3(0.66, 0.79, 0.93), smoothstep(0.005, 0.05, -mark.z));
+	ALBEDO *= mix(vec3(1.0), vec3(0.80, 0.86, 0.93), smoothstep(0.005, 0.05, -mark.z));
 	ALBEDO = mix(ALBEDO, vec3(0.97, 0.98, 1.0), smoothstep(0.004, 0.03, mark.z) * 0.35);
 #endif
 	NORMAL = normalize((VIEW_MATRIX * vec4(bumped, 0.0)).xyz);
 
 	float snow_rough = mix(0.72, 0.92, small);
 	float ice_rough = mix(0.18, 0.5, small);
-	ROUGHNESS = mix(mix(snow_rough, ice_rough, ice * piste), 0.92, rock);
+	ROUGHNESS = mix(mix(snow_rough, ice_rough, ice * piste), mix(0.45, 0.98, rock_rough), rock);
 	SPECULAR = 0.35;
+	cloud_sun = cloud_light(world_pos, sun_direction);
 	AO = mix(mix(0.78, 1.0, smoothstep(0.2, 0.6, grit)), clamp(rock_tone, 0.45, 1.0) * mix(0.55, 1.0, smoothstep(0.1, 0.6, rock_high)), rock);
 	snowy = 1.0 - rock;
 	SSS_STRENGTH = scatter * snowy;
@@ -332,7 +324,7 @@ void fragment() {
 
 void light() {
 	vec3 reach = vec3(0.10, 0.22, 0.42) * scatter * snowy;
-	float lit_part = ATTENUATION * (LIGHT_IS_DIRECTIONAL ? relief_sun : 1.0);
+	float lit_part = ATTENUATION * (LIGHT_IS_DIRECTIONAL ? relief_sun * cloud_sun : 1.0);
 	vec3 lit = scatter_shadow(lit_part, reach) * LIGHT_COLOR;
 	DIFFUSE_LIGHT += scatter_diffuse(dot(NORMAL, LIGHT), reach) * lit / PI;
 	SPECULAR_LIGHT += scatter_highlight(NORMAL, LIGHT, VIEW, ROUGHNESS, vec3(0.02)) * lit_part * LIGHT_COLOR * SPECULAR_AMOUNT;

@@ -9,6 +9,10 @@ uniform float visible_part = 0.51953;  // Share of the full panorama in the shar
 uniform float energy = 1.0;
 uniform float highlights : hint_range(0.0, 1.0) = 1.0;  // How much HDR range the visible sky gets.
 uniform float sun_glow = 2.0;
+uniform vec3 sun_color : source_color = vec3(1.0);
+// Not taken from the light itself: that changes when a cloud passes, and every
+// change of the light would make Godot bake all reflections again.
+uniform vec3 to_sun = vec3(0.0, 1.0, 0.0);
 uniform vec3 haze : source_color = vec3(0.8);
 uniform float haze_height = 0.12;
 
@@ -27,8 +31,8 @@ void sky() {
 		float white = min(c.r, min(c.g, c.b)) / max(energy, 0.01);  // Leaves blue sky alone.
 		float gain = max(hdr.r, max(hdr.g, hdr.b)) / max(max(c.r, max(c.g, c.b)), 0.01);
 		c *= mix(1.0, clamp(gain, 1.0, 12.0), smoothstep(0.62, 0.95, white) * highlights);
-		float near_sun = max(dot(EYEDIR, LIGHT0_DIRECTION), 0.0);
-		c += LIGHT0_COLOR * sun_glow * (pow(near_sun, 900.0) * 6.0 + pow(near_sun, 60.0) * 0.18);
+		float near_sun = max(dot(EYEDIR, to_sun), 0.0);
+		c += sun_color * sun_glow * (pow(near_sun, 900.0) * 6.0 + pow(near_sun, 60.0) * 0.18);
 		COLOR = mix(haze, c, smoothstep(-0.01, haze_height, EYEDIR.y));
 	}
 }

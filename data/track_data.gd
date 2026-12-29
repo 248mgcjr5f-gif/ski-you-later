@@ -79,4 +79,6 @@ enum TreeStyle { NONE, CONIFER, BIRCH }
 @export_range(0.0, 1.0) var mist_cover := 0.5 ## Share of the course under mist.
 @export var snowfall := 0.0             ## 0..1
 @export var floodlights := false
+@export_range(0.0, 0.8) var cloud_shadows := 0.4  ## How dark the shadows of passing clouds are.
+@export var aurora_light := 0.0          ## Strength of the changing light from an aurora.
 @export var frozen_lake_finish := false
